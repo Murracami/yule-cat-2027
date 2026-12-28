@@ -1,0 +1,2498 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Ночь Йоля: Путь Кота 2027 (Полная версия)</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: #06040a; color: #f5e6d3;
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    touch-action: none;
+  }
+  #game-wrap {
+    position: relative; width: 100%; height: 100%;
+    display: flex; align-items: center; justify-content: center;
+    background: radial-gradient(circle at center, #1c0c1f 0%, #050308 100%);
+  }
+  canvas {
+    display: block;
+    max-width: 100%; max-height: 100%;
+    aspect-ratio: 16 / 9;
+    width: 100%; height: auto;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+    box-shadow: 0 0 45px rgba(190, 20, 45, 0.4);
+    background: #0a0712;
+    cursor: crosshair;
+  }
+  @media (min-aspect-ratio: 16/9) {
+    canvas { width: auto; height: 100%; }
+  }
+
+  /* HUD */
+  #hud {
+    position: absolute; top: 10px; left: 12px; right: 12px;
+    display: flex; justify-content: space-between; align-items: center;
+    pointer-events: none; z-index: 10; font-weight: 700;
+    text-shadow: 0 2px 4px #000;
+  }
+  .hud-group { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .hud-pill {
+    background: rgba(12, 8, 20, 0.8);
+    border: 1px solid rgba(220, 50, 70, 0.55);
+    border-radius: 999px; padding: 5px 12px; font-size: 13px;
+    display: flex; align-items: center; gap: 6px;
+  }
+  .btn-icon {
+    pointer-events: auto; cursor: pointer;
+    background: rgba(12, 8, 20, 0.84); color: #f5e6d3;
+    border: 1px solid rgba(220, 50, 70, 0.65);
+    border-radius: 50%; width: 36px; height: 36px;
+    font-size: 16px; display: flex; align-items: center; justify-content: center;
+  }
+  .btn-icon:active { transform: scale(0.92); }
+
+  /* Boss HP Bar */
+  #boss-bar-wrap {
+    position: absolute; top: 54px; left: 50%; transform: translateX(-50%);
+    width: min(460px, 84%); z-index: 12; pointer-events: none;
+    display: none; text-align: center;
+  }
+  #boss-name {
+    font-size: 13px; font-weight: 800; letter-spacing: 1px; color: #ffccd5;
+    text-shadow: 0 2px 6px #000; margin-bottom: 4px;
+  }
+  #boss-bar-bg {
+    width: 100%; height: 14px; background: rgba(10, 4, 14, 0.85);
+    border: 2px solid #e03148; border-radius: 999px; overflow: hidden;
+    box-shadow: 0 0 18px rgba(224, 49, 72, 0.5);
+  }
+  #boss-bar-fill {
+    width: 100%; height: 100%;
+    background: linear-gradient(90deg, #8f0f24, #ff2a48, #ff758f);
+    transition: width 0.15s ease-out;
+  }
+
+  /* Touch Controls */
+  #touch-controls {
+    position: absolute; bottom: 14px; left: 14px; right: 14px;
+    display: flex; justify-content: space-between; align-items: flex-end;
+    pointer-events: none; z-index: 15;
+  }
+  .ctrl-cluster { display: flex; gap: 10px; pointer-events: auto; }
+  .tbtn {
+    width: 60px; height: 60px; border-radius: 50%;
+    background: rgba(18, 10, 26, 0.64);
+    border: 2px solid rgba(230, 60, 80, 0.65);
+    color: #fff; font-size: 22px; font-weight: 800;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 4px 14px rgba(0,0,0,0.6);
+    -webkit-tap-highlight-color: transparent;
+  }
+  .tbtn.active, .tbtn:active { background: rgba(210, 35, 55, 0.78); transform: scale(0.92); }
+  .tbtn.attack { border-color: #ff9d42; }
+  .tbtn.dash { border-color: #66d9ff; width: 52px; height: 52px; font-size: 19px; }
+  @media (min-width: 920px) and (hover: hover) {
+    #touch-controls { opacity: 0.32; }
+    #touch-controls:hover { opacity: 0.92; }
+  }
+
+  /* Overlays */
+  .overlay {
+    position: absolute; inset: 0; z-index: 30;
+    background: rgba(6, 3, 12, 0.88);
+    backdrop-filter: blur(5px);
+    display: flex; align-items: center; justify-content: center;
+    padding: 16px;
+  }
+  .overlay.hidden { display: none; }
+  .card {
+    max-width: 510px; width: 100%;
+    background: linear-gradient(160deg, #180d22 0%, #0c0713 100%);
+    border: 2px solid #c92a3e;
+    border-radius: 18px; padding: 20px 20px;
+    text-align: center;
+    box-shadow: 0 0 42px rgba(201, 42, 62, 0.38);
+    max-height: 92vh; overflow-y: auto;
+  }
+  .avatar-ring {
+    width: 104px; height: 104px; border-radius: 50%;
+    border: 3px solid #e03148;
+    box-shadow: 0 0 24px rgba(224, 49, 72, 0.55);
+    margin: 0 auto 10px; overflow: hidden; background: #000;
+  }
+  .avatar-ring img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  h1 {
+    font-size: 23px; letter-spacing: 1px; color: #ffdadf;
+    text-shadow: 0 0 12px rgba(255, 60, 90, 0.6);
+    margin-bottom: 6px;
+  }
+  .subtitle { font-size: 13.5px; color: #c7b2c4; margin-bottom: 12px; line-height: 1.45; }
+  .controls-hint {
+    font-size: 12px; color: #b7a2b8; background: rgba(255,255,255,0.06);
+    border-radius: 10px; padding: 8px 10px; margin-bottom: 14px; line-height: 1.55;
+    text-align: left;
+  }
+  .act-grid {
+    display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px;
+    margin-bottom: 14px;
+  }
+  .act-btn {
+    padding: 7px 4px; border-radius: 8px; font-size: 11px; font-weight: 800;
+    background: rgba(255,255,255,0.07); color: #e8d4e8;
+    border: 1px solid rgba(224, 49, 72, 0.45); cursor: pointer;
+  }
+  .act-btn.selected {
+    background: #c92a3e; color: #fff; border-color: #ff99a8;
+    box-shadow: 0 0 10px rgba(224, 49, 72, 0.6);
+  }
+  .act-btn.locked { opacity: 0.35; cursor: not-allowed; }
+  .btn-main {
+    display: inline-block; width: 100%; padding: 13px 18px;
+    background: linear-gradient(90deg, #b81d33, #e63950);
+    color: #fff; font-weight: 800; font-size: 16px; letter-spacing: 0.5px;
+    border: none; border-radius: 12px; cursor: pointer;
+    box-shadow: 0 6px 20px rgba(230, 57, 80, 0.45);
+    margin-bottom: 8px;
+  }
+  .btn-main:active { transform: scale(0.98); }
+  .btn-sec {
+    display: inline-block; width: 100%; padding: 10px 16px;
+    background: rgba(255,255,255,0.08); color: #f5e6d3;
+    font-weight: 700; font-size: 14px;
+    border: 1px solid rgba(255,255,255,0.2); border-radius: 10px;
+    cursor: pointer; margin-top: 4px;
+  }
+  .pred-badge {
+    display: inline-block; padding: 4px 12px; border-radius: 999px;
+    font-size: 12px; font-weight: 800; letter-spacing: 0.6px;
+    background: rgba(224, 49, 72, 0.2); border: 1px solid #e03148;
+    color: #ff99a8; margin-bottom: 10px;
+  }
+  .pred-text {
+    font-size: 15.5px; line-height: 1.55; color: #fff3e6;
+    background: rgba(0, 0, 0, 0.38);
+    border-left: 3px solid #e03148;
+    padding: 14px; border-radius: 10px; margin-bottom: 14px;
+    text-align: left;
+  }
+  .stats-row {
+    display: flex; justify-content: center; gap: 14px; flex-wrap: wrap;
+    font-size: 13px; color: #cbb6cc; margin-bottom: 14px;
+  }
+  /* Abilities HUD */
+  #ability-bar {
+    position: absolute; top: 52px; left: 12px;
+    display: flex; gap: 6px; flex-wrap: wrap;
+    pointer-events: none; z-index: 11;
+  }
+  .ab-pill {
+    background: rgba(14, 7, 24, 0.84);
+    border: 1px solid rgba(255, 80, 105, 0.65);
+    border-radius: 10px; padding: 4px 9px; font-size: 12px; font-weight: 800;
+    color: #ffe3e8; display: flex; align-items: center; gap: 5px;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.5);
+  }
+  .ab-pill.cd { opacity: 0.55; border-color: rgba(180,140,160,0.4); }
+  .ab-pill.active { border-color: #ffdd66; box-shadow: 0 0 12px rgba(255, 180, 60, 0.7); }
+  .tbtn.kunai { border-color: #ff5577; width: 52px; height: 52px; font-size: 19px; display: none; }
+  .tbtn.shield { border-color: #ffd166; width: 52px; height: 52px; font-size: 19px; display: none; }
+
+  /* Automatic Act Transition Curtain */
+  #act-curtain {
+    position: absolute; inset: 0; z-index: 25;
+    background: radial-gradient(circle at center, rgba(32, 8, 22, 0.94) 0%, rgba(5, 3, 10, 0.98) 100%);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center; padding: 24px;
+    opacity: 0; pointer-events: none; transition: opacity 0.55s ease;
+  }
+  #act-curtain.show { opacity: 1; pointer-events: auto; }
+  #curtain-title {
+    font-size: 28px; font-weight: 900; letter-spacing: 1.5px; color: #ffdadf;
+    text-shadow: 0 0 18px rgba(255, 50, 85, 0.8); margin-bottom: 10px;
+  }
+  #curtain-unlock {
+    max-width: 480px; background: rgba(224, 49, 72, 0.18);
+    border: 1px solid #ff5c77; border-radius: 14px;
+    padding: 12px 18px; margin-bottom: 12px;
+    color: #fff0f2; font-size: 15px; line-height: 1.45;
+    box-shadow: 0 0 24px rgba(224, 49, 72, 0.3);
+  }
+  #curtain-next { font-size: 13.5px; color: #c9b2c9; letter-spacing: 0.4px; }
+
+  /* PC Clickable Action Bar */
+  #pc-action-bar {
+    position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%);
+    display: flex; gap: 8px; align-items: center;
+    z-index: 16; pointer-events: auto;
+  }
+  .pc-btn {
+    position: relative; overflow: hidden;
+    background: rgba(14, 7, 24, 0.86);
+    border: 1.5px solid rgba(230, 60, 85, 0.72);
+    border-radius: 12px; padding: 6px 11px;
+    color: #fff0f3; font-size: 12px; font-weight: 800;
+    cursor: pointer; display: flex; align-items: center; gap: 6px;
+    box-shadow: 0 4px 14px rgba(0,0,0,0.65);
+    transition: transform 0.08s, border-color 0.15s, opacity 0.15s;
+    white-space: nowrap;
+  }
+  .pc-btn:hover:not(.locked) { border-color: #ff99aa; transform: translateY(-1px); }
+  .pc-btn:active:not(.locked) { transform: scale(0.94); }
+  .pc-btn.locked { opacity: 0.42; border-color: rgba(140,120,145,0.4); cursor: not-allowed; }
+  .pc-btn.active { border-color: #ffd166; box-shadow: 0 0 14px rgba(255, 209, 102, 0.65); }
+  .pc-btn .key-tag {
+    background: rgba(255, 255, 255, 0.14); border-radius: 5px;
+    padding: 1px 5px; font-size: 10px; color: #ffd6dc; font-weight: 900;
+  }
+  .pc-btn .cd-fill {
+    position: absolute; left: 0; bottom: 0; top: 0; width: 0%;
+    background: rgba(255, 45, 75, 0.28); pointer-events: none;
+  }
+  .pc-btn .btn-content { position: relative; z-index: 2; display: flex; align-items: center; gap: 5px; }
+  @media (max-width: 780px) and (pointer: coarse) {
+    #pc-action-bar { display: none; }
+  }
+  .death-title { color: #ff4d6d; text-shadow: 0 0 18px rgba(255, 30, 60, 0.85); }
+
+  #zone-banner {
+    position: absolute; top: 58px; left: 50%; transform: translateX(-50%);
+    background: rgba(12, 6, 18, 0.88); border: 1px solid rgba(230, 57, 80, 0.78);
+    padding: 7px 20px; border-radius: 999px; font-size: 14px; font-weight: 800;
+    color: #ffdbe0; pointer-events: none; z-index: 12;
+    opacity: 0; transition: opacity 0.4s; white-space: nowrap;
+  }
+</style>
+</head>
+<body>
+<div id="game-wrap">
+  <canvas id="game" width="960" height="540"></canvas>
+
+  <div id="hud">
+    <div class="hud-group">
+      <div class="hud-pill" id="hp-pill">❤️❤️❤️❤️</div>
+      <div class="hud-pill">🔮 <span id="orb-count">0</span></div>
+      <div class="hud-pill">⚔️ <span id="kill-count">0</span></div>
+    </div>
+    <div class="hud-group">
+      <div class="hud-pill" id="act-pill">Акт I • 0%</div>
+      <button class="btn-icon" id="mute-btn" title="Музыка">🔊</button>
+    </div>
+  </div>
+
+  <div id="boss-bar-wrap">
+    <div id="boss-name">👹 ВЛАДЫКА КРАМПУС — ХРАНИТЕЛЬ НОЧИ ЙОЛЯ</div>
+    <div id="boss-bar-bg"><div id="boss-bar-fill"></div></div>
+  </div>
+
+  <div id="ability-bar"></div>
+  <div id="zone-banner">Акт I: Заснеженные Врата</div>
+  <div id="act-curtain">
+    <div id="curtain-title">АКТ I ПРОЙДЕН!</div>
+    <div id="curtain-unlock"></div>
+    <div id="curtain-next">Переход в следующую локацию...</div>
+  </div>
+
+  <!-- PC ACTION BAR (Clickable + Hotkeys) -->
+  <div id="pc-action-bar">
+    <button class="pc-btn" id="pc-atk" title="Удар катаной">
+      <div class="cd-fill" id="pc-atk-cd"></div>
+      <span class="btn-content">⚔️ <span id="pc-atk-lbl">Катана</span> <span class="key-tag">ЛКМ</span></span>
+    </button>
+    <button class="pc-btn" id="pc-dash" title="Рывок с неуязвимостью">
+      <div class="cd-fill" id="pc-dash-cd"></div>
+      <span class="btn-content">⚡ Рывок <span class="key-tag">ПКМ</span></span>
+    </button>
+    <button class="pc-btn locked" id="pc-kunai" title="Кунай Тени (открывается во II Акте)">
+      <div class="cd-fill" id="pc-kunai-cd"></div>
+      <span class="btn-content">🗡️ <span id="pc-kunai-lbl">Акт II</span> <span class="key-tag">E</span></span>
+    </button>
+    <button class="pc-btn locked" id="pc-shield" title="Щит Алой Луны (открывается в V Акте)">
+      <div class="cd-fill" id="pc-shield-cd"></div>
+      <span class="btn-content">🛡️ <span id="pc-shield-lbl">Акт V</span> <span class="key-tag">R</span></span>
+    </button>
+  </div>
+
+  <div id="touch-controls">
+    <div class="ctrl-cluster">
+      <div class="tbtn" id="btn-left">◀</div>
+      <div class="tbtn" id="btn-right">▶</div>
+    </div>
+    <div class="ctrl-cluster">
+      <div class="tbtn shield" id="btn-shield">🛡️</div>
+      <div class="tbtn kunai" id="btn-kunai">🗡️</div>
+      <div class="tbtn dash" id="btn-dash">⚡</div>
+      <div class="tbtn attack" id="btn-atk">⚔️</div>
+      <div class="tbtn" id="btn-jump">▲</div>
+    </div>
+  </div>
+
+  <!-- START SCREEN -->
+  <div class="overlay" id="start-screen">
+    <div class="card">
+      <div class="avatar-ring">
+        <img src="assets/avatar.jpg" alt="Кот-Самурай" onerror="this.style.display='none'">
+      </div>
+      <h1>НОЧЬ ЙОЛЯ: ПУТЬ КОТА 2027</h1>
+      <p class="subtitle">5 актов тёмного зимнего платформера, 7 видов монстров и битва с Владыкой Крампусом на пути к Древней Ели и предсказанию на 2027 год.</p>
+      <div class="controls-hint">
+        <b>ПК:</b> <b>A/D</b> — бег • <b>Пробел/W</b> — прыжок • <b>ЛКМ</b> / Z — катана • <b>ПКМ</b> / Shift — рывок<br>
+        <b>Способности (открываются по Актам):</b> <b>E/Q/СКМ</b> — Кунай Тени • <b>R/F</b> — Щит Луны<br>
+        <b>Телефон:</b> сенсорные кнопки ◀ ▶, ⚡, ⚔️, ▲ (+ 🗡️ и 🛡️ после открытия)
+      </div>
+      <div class="act-grid" id="act-selector"></div>
+      <button class="btn-main" id="start-btn">⚔️ НАЧАТЬ ПОХОД</button>
+    </div>
+  </div>
+
+  <!-- ACT TRANSITION -->
+  <div class="overlay hidden" id="act-clear-screen">
+    <div class="card">
+      <h1 id="act-clear-title">АКТ I ПРОЙДЕН!</h1>
+      <p class="subtitle" id="act-clear-desc">Тени сгущаются. Впереди Цепи и Мосты Бездны...</p>
+      <div class="stats-row">
+        <span>🔮 Огоньков: <b id="ac-orbs">0</b></span>
+        <span>⚔️ Повержено: <b id="ac-kills">0</b></span>
+      </div>
+      <button class="btn-main" id="next-act-btn">▶ ДАЛЕЕ</button>
+    </div>
+  </div>
+
+  <!-- DEATH / GAME OVER SCREEN -->
+  <div class="overlay hidden" id="death-screen">
+    <div class="card">
+      <div class="avatar-ring">
+        <img src="assets/avatar.jpg" alt="Кот-Самурай" style="filter: grayscale(0.7) contrast(1.15);" onerror="this.style.display='none'">
+      </div>
+      <h1 class="death-title">💀 КОТ ПАЛ В НОЧИ ЙОЛЯ</h1>
+      <p class="subtitle" id="death-reason">Тьма поглотила самурая, но путь ещё не окончен.</p>
+      <div class="stats-row">
+        <span>📍 <b id="death-act">Акт I</b></span>
+        <span>💀 Поражений: <b id="death-count">1</b></span>
+      </div>
+      <button class="btn-main" id="respawn-btn">⛩️ ВОЗРОДИТЬСЯ У ЧЕКПОИНТА</button>
+      <button class="btn-sec" id="restart-act-btn">🔄 НАЧАТЬ АКТ ЗАНОВО</button>
+    </div>
+  </div>
+
+  <!-- VICTORY / PREDICTION SCREEN -->
+  <div class="overlay hidden" id="win-screen">
+    <div class="card">
+      <div class="avatar-ring">
+        <img src="assets/avatar.jpg" alt="Кот-Самурай" onerror="this.style.display='none'">
+      </div>
+      <h1>ПРЕДСКАЗАНИЕ НА 2027</h1>
+      <div class="pred-badge" id="pred-cat">🔮 МИСТИКА</div>
+      <div class="pred-text" id="pred-text"></div>
+      <div class="stats-row">
+        <span>🔮 Огоньков: <b id="stat-orbs">0</b></span>
+        <span>⚔️ Повержено: <b id="stat-kills">0</b></span>
+        <span>⏱️ Время: <b id="stat-time">0:00</b></span>
+      </div>
+      <button class="btn-main" id="share-btn">📤 СКОПИРОВАТЬ ДЛЯ TELEGRAM</button>
+      <button class="btn-sec" id="again-btn">🔄 ПРОЙТИ ЗАНОВО</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// Telegram WebApp init
+const tg = window.Telegram && window.Telegram.WebApp;
+if (tg) { tg.ready(); tg.expand(); }
+
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+ctx.imageSmoothingEnabled = false;
+const W = 960, H = 540, GROUND_Y = 448;
+
+// ================== ASSET LOADER ==================
+function loadImg(src) { const i = new Image(); i.src = src; return i; }
+function loadAnim(dir, prefix, count=4) {
+  const arr = [];
+  for (let i = 1; i <= count; i++) arr.push(loadImg(`${dir}/${prefix}_${i}.png`));
+  return arr;
+}
+function ready(im) { return im && im.complete && im.naturalWidth > 0; }
+
+const IMG = {
+  bg: loadImg('assets/bg.jpg'),
+  bgs: [
+    loadImg('assets/bg.jpg'),
+    loadImg('assets/bg_act2.jpg'),
+    loadImg('assets/bg_act3.jpg'),
+    loadImg('assets/bg_act4.jpg'),
+    loadImg('assets/bg_act5.jpg'),
+  ],
+  tile_stone_fill: loadImg('assets/tiles/stone_fill.jpg'),
+  cat_idle: loadImg('assets/cat/idle.png'),
+  cat_jump: loadImg('assets/cat/jump.png'),
+  cat_attack: loadImg('assets/cat/attack.png'),
+  cat_run: loadAnim('assets/cat', 'run', 4),
+
+  enemies: {
+    golem:    loadAnim('assets/enemies/golem', 'walk', 4),
+    wraith:   loadAnim('assets/enemies/wraith', 'fly', 4),
+    krampus:  loadAnim('assets/enemies/krampus', 'run', 4),
+    skeleton: loadAnim('assets/enemies/skeleton', 'walk', 4),
+    wolf:     loadAnim('assets/enemies/wolf', 'run', 4),
+    gargoyle: loadAnim('assets/enemies/gargoyle', 'fly', 4),
+    knight:   loadAnim('assets/enemies/knight', 'walk', 4),
+  },
+
+  prop_torii: loadImg('assets/props/torii.png'),
+  prop_lantern: loadImg('assets/props/lantern.png'),
+  prop_tree: loadImg('assets/props/tree_2027.png'),
+  tile_stone_l: loadImg('assets/tiles/stone_left.png'),
+  tile_stone_m: loadImg('assets/tiles/stone_mid.png'),
+  tile_stone_r: loadImg('assets/tiles/stone_right.png'),
+  tile_bridge_m: loadImg('assets/tiles/bridge_mid.png'),
+  tile_plat_s: loadImg('assets/tiles/plat_small.png'),
+  tile_plat_c: loadImg('assets/tiles/plat_chains.png'),
+  tile_spikes_m: loadImg('assets/tiles/spikes_med.png'),
+  tile_spikes_l: loadImg('assets/tiles/spikes_large.png'),
+  orb_frames: [loadImg('assets/tiles/orb_1.png'), loadImg('assets/tiles/orb_2.png'), loadImg('assets/tiles/orb_4.png')],
+};
+
+// ================== 16-BIT SEGA FM AUDIO ENGINE (YM2612 STYLE) ==================
+let audioCtx = null, masterGain = null, dryBus = null, delayBus = null, noiseBuf = null;
+let muted = false, bgmTimer = null, bgmStep = 0, nextNoteTime = 0;
+
+function initAudio() {
+  if (!audioCtx) {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const comp = audioCtx.createDynamicsCompressor();
+    comp.threshold.value = -16;
+    comp.knee.value = 12;
+    comp.ratio.value = 6;
+    comp.attack.value = 0.004;
+    comp.release.value = 0.12;
+
+    masterGain = audioCtx.createGain();
+    masterGain.gain.value = muted ? 0 : 0.72;
+    comp.connect(masterGain);
+    masterGain.connect(audioCtx.destination);
+
+    dryBus = comp;
+
+    // 16-bit gothic hall echo bus
+    const delay = audioCtx.createDelay(0.5);
+    delay.delayTime.value = 0.22;
+    const fb = audioCtx.createGain();
+    fb.gain.value = 0.24;
+    const lp = audioCtx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 2600;
+    const wet = audioCtx.createGain();
+    wet.gain.value = 0.26;
+
+    delayBus = audioCtx.createGain();
+    delayBus.connect(delay);
+    delay.connect(lp);
+    lp.connect(fb);
+    fb.connect(delay);
+    lp.connect(wet);
+    wet.connect(comp);
+
+    // Pre-generate 16-bit white noise buffer for drums, snow & katana whoosh
+    const len = Math.floor(audioCtx.sampleRate * 0.5);
+    noiseBuf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+    const data = noiseBuf.getChannelData(0);
+    for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+  }
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+}
+
+function mtof(m) { return 440 * Math.pow(2, (m - 69) / 12); }
+
+// 2-Operator YM2612-style FM Synth Voice
+function playFM(time, midi, dur, opts = {}) {
+  if (muted || !audioCtx) return;
+  const freq = mtof(midi);
+  const ratio = opts.ratio ?? 2.0;
+  const modIdx = opts.modIdx ?? 2.5;
+  const modEnd = opts.modEnd ?? 0.35;
+  const modDecay = opts.modDecay ?? Math.min(dur * 0.6, 0.14);
+  const vol = opts.vol ?? 0.12;
+  const atk = opts.atk ?? 0.006;
+  const wave = opts.wave ?? 'sine';
+  const modWave = opts.modWave ?? 'sine';
+
+  const car = audioCtx.createOscillator();
+  const mod = audioCtx.createOscillator();
+  const modGain = audioCtx.createGain();
+  const env = audioCtx.createGain();
+
+  car.type = wave;
+  mod.type = modWave;
+  car.frequency.setValueAtTime(freq, time);
+  if (opts.slideTo) car.frequency.exponentialRampToValueAtTime(Math.max(30, mtof(opts.slideTo)), time + dur);
+  mod.frequency.setValueAtTime(freq * ratio, time);
+
+  // Classic Sega FM bright-attack -> warm-sustain modulation envelope
+  modGain.gain.setValueAtTime(freq * modIdx, time);
+  modGain.gain.exponentialRampToValueAtTime(Math.max(1, freq * modEnd), time + Math.max(0.015, modDecay));
+
+  // Optional vibrato for 16-bit lead
+  if (opts.vib) {
+    const lfo = audioCtx.createOscillator();
+    const lfoG = audioCtx.createGain();
+    lfo.frequency.value = 5.6;
+    lfoG.gain.value = freq * 0.008;
+    lfo.connect(lfoG);
+    lfoG.connect(car.frequency);
+    lfo.start(time);
+    lfo.stop(time + dur + 0.06);
+  }
+
+  env.gain.setValueAtTime(0.0001, time);
+  env.gain.linearRampToValueAtTime(vol, time + atk);
+  env.gain.exponentialRampToValueAtTime(Math.max(0.0001, vol * (opts.sustain ?? 0.35)), time + dur * 0.7);
+  env.gain.exponentialRampToValueAtTime(0.0001, time + dur + 0.04);
+
+  mod.connect(modGain);
+  modGain.connect(car.frequency);
+  car.connect(env);
+  env.connect(dryBus);
+  if (opts.echo && delayBus) env.connect(delayBus);
+
+  car.start(time); mod.start(time);
+  car.stop(time + dur + 0.05); mod.stop(time + dur + 0.05);
+}
+
+// 16-bit Gothic String / Organ Pad
+function playPad(time, midis, dur, vol = 0.042) {
+  if (muted || !audioCtx) return;
+  const flt = audioCtx.createBiquadFilter();
+  flt.type = 'lowpass';
+  flt.frequency.setValueAtTime(1150, time);
+  flt.frequency.exponentialRampToValueAtTime(620, time + dur);
+  flt.Q.value = 1.4;
+
+  const env = audioCtx.createGain();
+  env.gain.setValueAtTime(0.0001, time);
+  env.gain.linearRampToValueAtTime(vol, time + 0.08);
+  env.gain.setValueAtTime(vol * 0.85, time + dur * 0.78);
+  env.gain.exponentialRampToValueAtTime(0.0001, time + dur + 0.08);
+
+  flt.connect(env);
+  env.connect(dryBus);
+  if (delayBus) env.connect(delayBus);
+
+  for (const m of midis) {
+    const f = mtof(m);
+    for (const det of [-5, 5]) {
+      const o = audioCtx.createOscillator();
+      o.type = 'sawtooth';
+      o.frequency.setValueAtTime(f, time);
+      o.detune.value = det;
+      o.connect(flt);
+      o.start(time);
+      o.stop(time + dur + 0.1);
+    }
+  }
+}
+
+// 16-bit DAC-style Drums
+function playKick(time, vol = 0.24) {
+  if (muted || !audioCtx) return;
+  const o = audioCtx.createOscillator();
+  const g = audioCtx.createGain();
+  o.type = 'sine';
+  o.frequency.setValueAtTime(155, time);
+  o.frequency.exponentialRampToValueAtTime(42, time + 0.075);
+  g.gain.setValueAtTime(vol, time);
+  g.gain.exponentialRampToValueAtTime(0.001, time + 0.14);
+  o.connect(g); g.connect(dryBus);
+  o.start(time); o.stop(time + 0.15);
+}
+
+function playSnare(time, vol = 0.14) {
+  if (muted || !audioCtx || !noiseBuf) return;
+  const src = audioCtx.createBufferSource();
+  src.buffer = noiseBuf;
+  const hp = audioCtx.createBiquadFilter();
+  hp.type = 'bandpass';
+  hp.frequency.value = 1850;
+  hp.Q.value = 0.7;
+  const g = audioCtx.createGain();
+  g.gain.setValueAtTime(vol, time);
+  g.gain.exponentialRampToValueAtTime(0.001, time + 0.13);
+  src.connect(hp); hp.connect(g); g.connect(dryBus);
+  src.start(time); src.stop(time + 0.14);
+
+  // Snare punch body
+  const o = audioCtx.createOscillator();
+  const og = audioCtx.createGain();
+  o.type = 'triangle';
+  o.frequency.setValueAtTime(210, time);
+  o.frequency.exponentialRampToValueAtTime(115, time + 0.06);
+  og.gain.setValueAtTime(vol * 0.75, time);
+  og.gain.exponentialRampToValueAtTime(0.001, time + 0.075);
+  o.connect(og); og.connect(dryBus);
+  o.start(time); o.stop(time + 0.08);
+}
+
+function playHat(time, open = false, vol = 0.055) {
+  if (muted || !audioCtx || !noiseBuf) return;
+  const src = audioCtx.createBufferSource();
+  src.buffer = noiseBuf;
+  const hp = audioCtx.createBiquadFilter();
+  hp.type = 'highpass';
+  hp.frequency.value = 7200;
+  const g = audioCtx.createGain();
+  const dur = open ? 0.11 : 0.032;
+  g.gain.setValueAtTime(vol, time);
+  g.gain.exponentialRampToValueAtTime(0.001, time + dur);
+  src.connect(hp); hp.connect(g); g.connect(dryBus);
+  src.start(time); src.stop(time + dur + 0.01);
+}
+
+function playNoiseSFX(dur, freq, q, vol) {
+  if (muted || !audioCtx || !noiseBuf) return;
+  const t = audioCtx.currentTime;
+  const src = audioCtx.createBufferSource();
+  src.buffer = noiseBuf;
+  const flt = audioCtx.createBiquadFilter();
+  flt.type = 'bandpass';
+  flt.frequency.setValueAtTime(freq, t);
+  flt.Q.value = q;
+  const g = audioCtx.createGain();
+  g.gain.setValueAtTime(vol, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  src.connect(flt); flt.connect(g); g.connect(dryBus);
+  src.start(t); src.stop(t + dur + 0.01);
+}
+
+// 16-bit Upgraded Sound Effects
+const SFX = {
+  step: () => playNoiseSFX(0.045, 950 + Math.random() * 280, 1.2, 0.05),
+  jump: () => { if (!audioCtx) return; playFM(audioCtx.currentTime, 52, 0.13, { ratio: 1.5, modIdx: 2.0, slideTo: 65, vol: 0.11 }); },
+  djump: () => { if (!audioCtx) return; playFM(audioCtx.currentTime, 60, 0.14, { ratio: 2.0, modIdx: 2.6, slideTo: 74, vol: 0.11, echo: true }); },
+  dash: () => {
+    if (!audioCtx) return;
+    playNoiseSFX(0.12, 2400, 0.9, 0.11);
+    playFM(audioCtx.currentTime, 66, 0.11, { ratio: 1.5, modIdx: 3.2, slideTo: 54, vol: 0.09, echo: true });
+  },
+  slash: () => {
+    if (!audioCtx) return;
+    const t = audioCtx.currentTime;
+    playNoiseSFX(0.09, 3400, 1.4, 0.13);
+    playFM(t, 78, 0.08, { ratio: 3.5, modIdx: 4.5, slideTo: 58, vol: 0.1, modDecay: 0.04 });
+  },
+  hit: () => {
+    if (!audioCtx) return;
+    const t = audioCtx.currentTime;
+    playFM(t, 45, 0.08, { ratio: 1.41, modIdx: 5.0, slideTo: 34, vol: 0.16 });
+    playNoiseSFX(0.06, 1200, 1.0, 0.09);
+  },
+  kill: () => {
+    if (!audioCtx) return;
+    const t = audioCtx.currentTime;
+    playFM(t, 48, 0.12, { ratio: 1.5, modIdx: 5.5, slideTo: 30, vol: 0.18 });
+    playFM(t + 0.05, 62, 0.14, { ratio: 2.76, modIdx: 3.5, slideTo: 42, vol: 0.12, echo: true });
+    playNoiseSFX(0.14, 900, 0.7, 0.12);
+  },
+  orb: () => {
+    if (!audioCtx) return;
+    const t = audioCtx.currentTime;
+    playFM(t, 74, 0.12, { ratio: 3.5, modIdx: 2.4, vol: 0.09, echo: true });
+    playFM(t + 0.055, 81, 0.18, { ratio: 3.5, modIdx: 2.0, vol: 0.09, echo: true });
+  },
+  heal: () => {
+    if (!audioCtx) return;
+    const t = audioCtx.currentTime;
+    [62, 65, 69, 74].forEach((n, i) => playFM(t + i * 0.06, n, 0.22, { ratio: 3.5, modIdx: 1.8, vol: 0.09, echo: true }));
+  },
+  hurt: () => {
+    if (!audioCtx) return;
+    const t = audioCtx.currentTime;
+    playFM(t, 42, 0.24, { ratio: 1.41, modIdx: 6.5, slideTo: 28, vol: 0.19 });
+    playNoiseSFX(0.16, 650, 0.8, 0.12);
+  },
+  check: () => {
+    if (!audioCtx) return;
+    const t = audioCtx.currentTime;
+    [62, 69, 74, 77, 81].forEach((n, i) => playFM(t + i * 0.065, n, 0.28, { ratio: 2.0, modIdx: 2.2, vol: 0.1, echo: true }));
+  },
+  kunai: () => {
+    if (!audioCtx) return;
+    const t = audioCtx.currentTime;
+    playNoiseSFX(0.06, 4600, 1.8, 0.09);
+    playFM(t, 84, 0.09, { ratio: 3.5, modIdx: 3.2, slideTo: 72, vol: 0.085, echo: true });
+  },
+  wave: () => {
+    if (!audioCtx) return;
+    const t = audioCtx.currentTime;
+    playFM(t, 64, 0.18, { ratio: 2.0, modIdx: 4.5, slideTo: 52, vol: 0.11, echo: true });
+  },
+  shield: () => {
+    if (!audioCtx) return;
+    const t = audioCtx.currentTime;
+    [57, 64, 69, 76].forEach((n, i) => playFM(t + i * 0.04, n, 0.25, { ratio: 2.0, modIdx: 2.5, vol: 0.09, echo: true }));
+  },
+  shieldBreak: () => {
+    if (!audioCtx) return;
+    const t = audioCtx.currentTime;
+    playFM(t, 72, 0.22, { ratio: 2.76, modIdx: 5.0, slideTo: 48, vol: 0.15, echo: true });
+    playNoiseSFX(0.14, 2400, 0.9, 0.12);
+  },
+  bossRoar: () => {
+    if (!audioCtx) return;
+    const t = audioCtx.currentTime;
+    playFM(t, 36, 0.42, { ratio: 1.33, modIdx: 7.0, slideTo: 24, vol: 0.22 });
+    playFM(t + 0.12, 31, 0.45, { ratio: 1.5, modIdx: 6.0, slideTo: 22, vol: 0.18, echo: true });
+  },
+  death: () => {
+    if (!audioCtx) return;
+    const t = audioCtx.currentTime;
+    [57, 55, 53, 50, 45].forEach((n, i) =>
+      playFM(t + i * 0.13, n, 0.28, { ratio: 1.5, modIdx: 4.0, vol: 0.14, echo: true })
+    );
+  },
+  win: () => {
+    if (!audioCtx) return;
+    const t = audioCtx.currentTime;
+    [62, 65, 69, 74, 72, 74, 81].forEach((n, i) =>
+      playFM(t + i * 0.1, n, i === 6 ? 0.65 : 0.2, { ratio: 2.0, modIdx: 2.6, vol: 0.12, vib: i === 6, echo: true })
+    );
+  },
+};
+
+// ================== 16-BIT COMPOSITIONS (64-step 16th-note patterns) ==================
+// Main Theme: Gothic Winter Dark Fantasy (D Minor — Castlevania Bloodlines / Shinobi III vibe)
+const MAIN_BASS = [
+  38,0,38,45, 38,0,41,0, 38,0,38,45, 41,0,43,0,
+  34,0,34,41, 34,0,38,0, 34,0,34,41, 36,0,38,0,
+  43,0,43,50, 43,0,46,0, 36,0,36,43, 36,0,40,0,
+  33,0,33,40, 33,0,37,0, 33,40,43,45, 40,0,37,0
+];
+const MAIN_LEAD = [
+  62,0,0,65, 69,0,67,65, 64,0,62,0, 57,0,0,0,
+  62,0,65,0, 70,0,69,65, 67,0,0,0, 65,0,64,0,
+  67,0,0,70, 74,0,72,70, 69,0,67,64, 60,0,64,67,
+  69,0,0,67, 65,0,64,0, 61,0,64,0, 69,0,0,0
+];
+const MAIN_BELL = [
+  74,0,77,0, 81,0,77,0, 74,0,81,0, 77,0,74,0,
+  70,0,74,0, 77,0,74,0, 70,0,77,0, 74,0,70,0,
+  79,0,82,0, 86,0,82,0, 72,0,76,0, 79,0,76,0,
+  69,0,73,0, 76,0,81,0, 79,0,76,0, 73,0,0,0
+];
+const MAIN_CHORDS = {
+  0:  [50, 53, 57], // Dm
+  16: [46, 50, 53], // Bb
+  32: [43, 46, 50], // Gm
+  40: [48, 52, 55], // C
+  48: [45, 49, 52], // A7
+};
+
+// Boss Theme: Владыка Крампус (E Phrygian Dominant — 158 BPM intense 16-bit metal/FM)
+const BOSS_BASS = [
+  40,40,0,40, 41,0,40,0, 40,40,0,40, 43,0,41,0,
+  40,40,0,40, 41,0,40,0, 45,0,43,0, 41,0,38,0,
+  40,40,0,40, 47,0,46,0, 45,0,43,0, 41,0,40,0,
+  38,38,0,38, 41,0,40,0, 39,0,42,0, 47,0,44,0
+];
+const BOSS_LEAD = [
+  64,0,65,64, 68,0,65,64, 71,0,69,68, 65,0,64,0,
+  64,0,65,68, 71,0,72,71, 69,0,68,65, 64,0,0,0,
+  76,0,74,72, 71,0,69,68, 69,0,71,0, 72,0,71,69,
+  68,0,65,64, 68,0,71,0, 76,0,0,71, 68,0,0,0
+];
+const BOSS_CHORDS = {
+  0:  [52, 56, 59], // E
+  8:  [53, 57, 60], // F
+  16: [52, 56, 59], // E
+  24: [50, 53, 57], // Dm
+  32: [52, 56, 59], // E
+  40: [53, 57, 60], // F
+  48: [50, 53, 57], // Dm
+  56: [47, 51, 54], // B
+};
+
+// Subtle key shift per Act so 10 minutes of play feels evolving!
+const ACT_TRANSPOSE = [0, -2, 1, 2, 0];
+
+function scheduleStep(step, t) {
+  const isBoss = boss && boss.active && boss.alive;
+  const s = step % 64;
+  const tr = isBoss ? 0 : (ACT_TRANSPOSE[actIdx] || 0);
+  const stepDur = isBoss ? (60 / 158 / 4) : (60 / 136 / 4);
+
+  // 1. FM Slap Bass
+  const bNote = (isBoss ? BOSS_BASS : MAIN_BASS)[s];
+  if (bNote) {
+    playFM(t, bNote + tr, stepDur * (isBoss ? 1.3 : 1.7), {
+      ratio: 2.0, modIdx: isBoss ? 4.4 : 3.6, modEnd: 0.45, modDecay: 0.065,
+      vol: isBoss ? 0.17 : 0.15, sustain: 0.5
+    });
+  }
+
+  // 2. FM Gothic Lead
+  const lNote = (isBoss ? BOSS_LEAD : MAIN_LEAD)[s];
+  if (lNote) {
+    playFM(t, lNote + tr, stepDur * (isBoss ? 2.1 : 2.8), {
+      ratio: isBoss ? 1.0 : 2.0, modIdx: isBoss ? 3.8 : 2.2, modEnd: 0.65,
+      modDecay: 0.12, vol: isBoss ? 0.11 : 0.095, vib: true, echo: true
+    });
+  }
+
+  // 3. Winter Bell Arpeggio (Exploration)
+  if (!isBoss) {
+    const bell = MAIN_BELL[s];
+    if (bell) {
+      playFM(t, bell + tr, stepDur * 2.4, {
+        ratio: 3.5, modIdx: 2.6, modEnd: 0.25, modDecay: 0.16,
+        vol: 0.042, sustain: 0.18, echo: true
+      });
+    }
+  }
+
+  // 4. Gothic String / Organ Pad
+  const chords = isBoss ? BOSS_CHORDS : MAIN_CHORDS;
+  if (chords[s]) {
+    playPad(t, chords[s].map(n => n + tr), stepDur * (isBoss ? 8 : 16), isBoss ? 0.036 : 0.038);
+  }
+
+  // 5. 16-bit Drum Machine
+  const beat = s % 16;
+  if (isBoss) {
+    if (beat === 0 || beat === 2 || beat === 6 || beat === 8 || beat === 10 || beat === 14) playKick(t, 0.25);
+    if (beat === 4 || beat === 12) playSnare(t, 0.16);
+    if (beat % 2 === 0) playHat(t, beat === 14, 0.055);
+  } else {
+    if (beat === 0 || beat === 6 || beat === 8 || beat === 14) playKick(t, 0.22);
+    if (beat === 4 || beat === 12) playSnare(t, 0.13);
+    if (beat % 2 === 0) playHat(t, beat === 10, 0.045);
+  }
+}
+
+function startBGM() {
+  if (bgmTimer) return;
+  nextNoteTime = audioCtx ? audioCtx.currentTime + 0.05 : 0;
+  bgmTimer = setInterval(() => {
+    if (!audioCtx || muted || state !== 'play') {
+      if (audioCtx) nextNoteTime = audioCtx.currentTime + 0.05;
+      return;
+    }
+    const isBoss = boss && boss.active && boss.alive;
+    const stepDur = isBoss ? (60 / 158 / 4) : (60 / 136 / 4);
+    while (nextNoteTime < audioCtx.currentTime + 0.12) {
+      scheduleStep(bgmStep, nextNoteTime);
+      nextNoteTime += stepDur;
+      bgmStep++;
+    }
+  }, 25);
+}
+
+document.getElementById('mute-btn').onclick = () => {
+  muted = !muted;
+  if (masterGain && audioCtx) masterGain.gain.setValueAtTime(muted ? 0 : 0.72, audioCtx.currentTime);
+  document.getElementById('mute-btn').textContent = muted ? '🔇' : '🔊';
+};
+
+// ================== PREDICTIONS 2027 (30 items) ==================
+const PREDICTIONS = [
+  { cat: '🔮 МИСТИКА', text: 'В 2027 году дверь, в которую ты стучался слишком долго, откроется сама — но уже совсем с другой стороны. Доверься первому знаку в феврале.' },
+  { cat: '🔮 МИСТИКА', text: 'Под алой луной 2027-го старый долг судьбы вернётся к тебе неожиданной удачей. То, что казалось потерей в прошлом, станет твоим главным щитом.' },
+  { cat: '🔮 МИСТИКА', text: 'Тени расступятся: в середине года рядом появится человек, чей один совет перевернёт твою игру. Слушай тех, кто говорит тихо.' },
+  { cat: '🔮 МИСТИКА', text: 'Твой внутренний клинок уже выкован. 2027-й принесёт испытание, которое ты пройдёшь легче, чем сам ожидаешь, — и заберёшь награду, о которой боялся мечтать.' },
+  { cat: '🔮 МИСТИКА', text: 'Случайная встреча осенью 2027 года окажется вовсе не случайной. Обрати внимание на совпадения, которые повторятся трижды.' },
+  { cat: '🔮 МИСТИКА', text: 'В этом году твоя интуиция будет острее любой катаны. Если сердце шепчет «пора» — прыгай, не оглядываясь на пропасть.' },
+  { cat: '🔮 МИСТИКА', text: 'Старый цикл замкнётся до наступления лета. То, что тянуло тебя вниз, растворится как ночной туман — освободив место для большой победы.' },
+  { cat: '🔮 МИСТИКА', text: 'Звёзды Йоля обещают тебе тайного покровителя в 2027 году. Помощь придёт оттуда, откуда ты вообще не ждал.' },
+  { cat: '🔮 МИСТИКА', text: 'Год принесёт редкий шанс переписать правила под себя. Не соглашайся на меньшее — твоя ставка сыграет.' },
+  { cat: '🔮 МИСТИКА', text: 'Тёмная полоса закончилась за воротами Тории. Впереди год, когда твои самые смелые ночные мысли начнут сбываться днём.' },
+  { cat: '😼 С ЮМОРОМ', text: 'В 2027 году ты наконец выспишься… правда, скорее всего, в субботу до четырёх дня. Но зато с чувством полного величия!' },
+  { cat: '😼 С ЮМОРОМ', text: 'Твой главный супернавык в 2027-м — с невозмутимым лицом кота-самурая разруливать хаос, в котором остальные уже паникуют.' },
+  { cat: '😼 С ЮМОРОМ', text: 'Деньги в 2027 году будут приходить к тебе так же внезапно, как кот в три часа ночи — главное, успеть их поймать до того, как они убегут на маркетплейсы.' },
+  { cat: '😼 С ЮМОРОМ', text: 'В этом году ты точно освоишь древнее искусство говорить «нет» без чувства вины. И заметишь, как сразу стало легче дышать и богаче жить.' },
+  { cat: '😼 С ЮМОРОМ', text: '2027-й подарит тебе повод сказать «а я же говорил(а)!» минимум семь раз. Наслаждайся моментом, но не размахивай катаной в офисе.' },
+  { cat: '😼 С ЮМОРОМ', text: 'Твои нервные клетки в 2027 году перейдут в режим титановой брони. Всё, что раньше бесило, будет вызывать только ленивую кошачью ухмылку.' },
+  { cat: '😼 С ЮМОРОМ', text: 'Осторожно: в 2027 году тебя ждёт опасная передозировка хорошими новостями и вкусной едой. Придётся героически справляться.' },
+  { cat: '😼 С ЮМОРОМ', text: 'В новом году одна твоя «да ладно, просто попробую» идея внезапно выстрелит лучше всех серьёзных планов.' },
+  { cat: '😼 С ЮМОРОМ', text: 'Вселенная посмотрела на твой прошлый год и сказала: «Ладно, хватит хардкора, включаем лёгкий режим и бонусный лут».' },
+  { cat: '😼 С ЮМОРОМ', text: 'В 2027 году ты найдёшь баланс между «покорить мир» и «завернуться в плед». Спойлер: оба варианта сработают отлично.' },
+  { cat: '❤️ В САМОЕ СЕРДЦЕ', text: 'В 2027 году ты наконец почувствуешь, что находишься именно там, где должен быть. Тревога отступит, уступив место тихой и твёрдой уверенности.' },
+  { cat: '❤️ В САМОЕ СЕРДЦЕ', text: 'Ты прошёл через многое в тишине — и в этом году мир ответит тебе теплом. Рядом окажутся люди, с которыми не нужно притворяться сильным.' },
+  { cat: '❤️ В САМОЕ СЕРДЦЕ', text: '2027-й станет годом, когда ты перестанешь ждать одобрения и по-настоящему поверишь в себя. И именно тогда всё начнёт складываться.' },
+  { cat: '❤️ В САМОЕ СЕРДЦЕ', text: 'То, о чём ты тихо мечтал долгими вечерами, начнёт обретать форму. Не торопи себя — ты уже ближе к цели, чем кажется.' },
+  { cat: '❤️ В САМОЕ СЕРДЦЕ', text: 'В этом году в твоей жизни станет больше вечеров, после которых хочется просто улыбнуться и сказать: «Хорошо, что я не сдался».' },
+  { cat: '❤️ В САМОЕ СЕРДЦЕ', text: 'Ты заслуживаешь не только побед, но и покоя. 2027 год принесёт тебе и то, и другое — береги тех, кто бережёт твоё сердце.' },
+  { cat: '❤️ В САМОЕ СЕРДЦЕ', text: 'Даже в самую тёмную зиму под снегом уже ждёт весна. В 2027-м твоё терпение и доброта вернутся к тебе сторицей.' },
+  { cat: '❤️ В САМОЕ СЕРДЦЕ', text: 'Однажды в 2027 году ты обернёшься назад и удивишься, какой огромный путь прошёл. Гордись собой — ты действительно справляешься.' },
+  { cat: '❤️ В САМОЕ СЕРДЦЕ', text: 'Пусть в 2027-м рядом будет тот самый «свой» свет — дом, дело или человек, к которому всегда хочется возвращаться.' },
+  { cat: '❤️ В САМОЕ СЕРДЦЕ', text: 'Новый год не потребует от тебя быть идеальным. Ему достаточно, чтобы ты оставался настоящим — этого уже хватит для чуда.' }
+];
+
+// ================== ENEMY ARCHETYPES ==================
+const ENEMY_SPEC = {
+  golem:    { w: 68, h: 86, drawH: 108, hp: 2, spd: 1.15, stridePx: 26, fly: false },
+  skeleton: { w: 54, h: 84, drawH: 102, hp: 2, spd: 1.75, stridePx: 28, fly: false },
+  wolf:     { w: 78, h: 52, drawH: 64,  hp: 1, spd: 3.15, stridePx: 34, fly: false },
+  krampus:  { w: 62, h: 82, drawH: 98,  hp: 2, spd: 2.1,  stridePx: 28, fly: false },
+  knight:   { w: 64, h: 94, drawH: 116, hp: 3, spd: 1.25, stridePx: 28, fly: false },
+  wraith:   { w: 60, h: 72, drawH: 92,  hp: 1, spd: 1.85, stridePx: 0,  fly: true, flyHz: 0.14 },
+  gargoyle: { w: 68, h: 66, drawH: 94,  hp: 1, spd: 2.35, stridePx: 0,  fly: true, flyHz: 0.19 },
+};
+
+// ================== 5-ACT CAMPAIGN (~10 MINUTES) ==================
+const ACTS = [
+  // ACT I: Заснеженные Врата (3900px) — Golems, Wolves, Skeletons
+  {
+    id: 1, short: 'Акт I', name: 'Акт I: Заснеженные Врата',
+    nextDesc: 'Ворота пройдены. Впереди — Цепи и Мосты Бездны, где ждут Теневые Призраки и Горгульи.',
+    tint: 'rgba(10, 4, 20, 0.32)', width: 3950, goalX: 3760,
+    platforms: [
+      { x: 0,    y: GROUND_Y, w: 720, h: 120, type: 'stone' },
+      { x: 340,  y: 340, w: 150, h: 28, type: 'small', oneWay: true },
+      { x: 540,  y: 265, w: 170, h: 30, type: 'chains', oneWay: true },
+      { x: 820,  y: GROUND_Y, w: 640, h: 120, type: 'stone' },
+      { x: 1020, y: 335, w: 220, h: 32, type: 'bridge', oneWay: true },
+      { x: 1560, y: GROUND_Y, w: 700, h: 120, type: 'stone' },
+      { x: 1740, y: 330, w: 160, h: 28, type: 'small', oneWay: true },
+      { x: 1960, y: 255, w: 180, h: 30, type: 'chains', oneWay: true },
+      { x: 2360, y: 380, w: 230, h: 32, type: 'bridge', oneWay: true },
+      { x: 2690, y: GROUND_Y, w: 580, h: 120, type: 'stone' },
+      { x: 2900, y: 325, w: 170, h: 28, type: 'small', oneWay: true },
+      { x: 3370, y: GROUND_Y, w: 580, h: 120, type: 'stone' },
+    ],
+    spikes: [
+      { x: 930,  y: GROUND_Y-34, w: 68, h: 34, big: false },
+      { x: 1840, y: GROUND_Y-38, w: 108, h: 38, big: true },
+      { x: 3080, y: GROUND_Y-34, w: 68, h: 34, big: false },
+    ],
+    props: [
+      { x: 120,  y: GROUND_Y, type: 'lantern' },
+      { x: 1610, y: GROUND_Y, type: 'torii', isCheckpoint: true },
+      { x: 2740, y: GROUND_Y, type: 'torii', isCheckpoint: true },
+      { x: 3740, y: GROUND_Y, type: 'torii', isActExit: true },
+    ],
+    hearts: [[2040, 210]],
+    orbs: [[390,300],[600,220],[1080,295],[1160,295],[1800,290],[2010,210],[2450,335],[2510,335],[2960,285],[3520,400],[3600,400]],
+    enemies: [
+      { type: 'golem',    x: 520,  y: GROUND_Y, minX: 320,  maxX: 660 },
+      { type: 'wolf',     x: 1220, y: GROUND_Y, minX: 1020, maxX: 1400 },
+      { type: 'skeleton', x: 1100, y: 335,      minX: 1030, maxX: 1210 },
+      { type: 'skeleton', x: 1750, y: GROUND_Y, minX: 1650, maxX: 1820 },
+      { type: 'wolf',     x: 2100, y: GROUND_Y, minX: 1960, maxX: 2210 },
+      { type: 'golem',    x: 2880, y: GROUND_Y, minX: 2800, maxX: 3050 },
+      { type: 'skeleton', x: 3500, y: GROUND_Y, minX: 3400, maxX: 3680 },
+      { type: 'wolf',     x: 3620, y: GROUND_Y, minX: 3420, maxX: 3700 },
+    ]
+  },
+
+  // ACT II: Цепи и Мосты Бездны (4250px) — Moving platforms, Wraiths, Gargoyles, Skeletons
+  {
+    id: 2, short: 'Акт II', name: 'Акт II: Цепи и Мосты Бездны',
+    nextDesc: 'Бездна позади. Впереди — Кровавая Пагода с хрупким льдом и засадами Крампусов.',
+    tint: 'rgba(6, 12, 34, 0.36)', width: 4250, goalX: 4060,
+    platforms: [
+      { x: 0,    y: GROUND_Y, w: 540, h: 120, type: 'stone' },
+      { x: 630,  y: 390, w: 180, h: 30, type: 'chains', oneWay: true, moveX: 110, spd: 0.025 },
+      { x: 970,  y: 330, w: 220, h: 32, type: 'bridge', oneWay: true },
+      { x: 1290, y: 380, w: 170, h: 30, type: 'chains', oneWay: true, moveY: 80, spd: 0.03 },
+      { x: 1570, y: GROUND_Y, w: 620, h: 120, type: 'stone' },
+      { x: 1760, y: 315, w: 180, h: 28, type: 'small', oneWay: true },
+      { x: 2280, y: 390, w: 190, h: 32, type: 'bridge', oneWay: true, moveX: 130, spd: 0.028 },
+      { x: 2640, y: 310, w: 180, h: 30, type: 'chains', oneWay: true, moveY: 75, spd: 0.032 },
+      { x: 2920, y: GROUND_Y, w: 560, h: 120, type: 'stone' },
+      { x: 3560, y: 380, w: 180, h: 30, type: 'chains', oneWay: true, moveX: 90, spd: 0.03 },
+      { x: 3830, y: GROUND_Y, w: 420, h: 120, type: 'stone' },
+    ],
+    spikes: [
+      { x: 1860, y: GROUND_Y-38, w: 108, h: 38, big: true },
+      { x: 3220, y: GROUND_Y-34, w: 68, h: 34, big: false },
+    ],
+    props: [
+      { x: 110,  y: GROUND_Y, type: 'lantern' },
+      { x: 1620, y: GROUND_Y, type: 'torii', isCheckpoint: true },
+      { x: 2970, y: GROUND_Y, type: 'torii', isCheckpoint: true },
+      { x: 4040, y: GROUND_Y, type: 'torii', isActExit: true },
+    ],
+    hearts: [[1830, 270], [3120, 405]],
+    orbs: [[710,330],[1060,285],[1360,280],[1820,275],[2370,330],[2720,220],[3100,400],[3640,320],[3920,400]],
+    enemies: [
+      { type: 'wraith',   x: 780,  y: 250,      minX: 560,  maxX: 960 },
+      { type: 'skeleton', x: 1080, y: 330,      minX: 980,  maxX: 1170 },
+      { type: 'gargoyle', x: 1420, y: 200,      minX: 1200, maxX: 1620 },
+      { type: 'skeleton', x: 2040, y: GROUND_Y, minX: 1980, maxX: 2150 },
+      { type: 'wraith',   x: 2450, y: 240,      minX: 2220, maxX: 2660 },
+      { type: 'gargoyle', x: 2800, y: 185,      minX: 2580, maxX: 2980 },
+      { type: 'skeleton', x: 3110, y: GROUND_Y, minX: 3000, maxX: 3200 },
+      { type: 'gargoyle', x: 3650, y: 210,      minX: 3460, maxX: 3860 },
+      { type: 'wraith',   x: 3920, y: 270,      minX: 3780, maxX: 4050 },
+    ]
+  },
+
+  // ACT III: Кровавая Пагода (4300px) — Crumbling Ice Platforms, Krampus, Skeletons, Gargoyles
+  {
+    id: 3, short: 'Акт III', name: 'Акт III: Кровавая Пагода',
+    nextDesc: 'Пагода зачищена. Впереди — Проклятый Лес Йоля, где рыщут Лютоволки и Рыцари-Алебардщики.',
+    tint: 'rgba(32, 4, 14, 0.36)', width: 4300, goalX: 4100,
+    platforms: [
+      { x: 0,    y: GROUND_Y, w: 560, h: 120, type: 'stone' },
+      { x: 640,  y: 385, w: 150, h: 28, type: 'small', oneWay: true, crumble: true },
+      { x: 870,  y: 330, w: 150, h: 28, type: 'small', oneWay: true, crumble: true },
+      { x: 1110, y: 280, w: 240, h: 32, type: 'bridge', oneWay: true },
+      { x: 1450, y: GROUND_Y, w: 640, h: 120, type: 'stone' },
+      { x: 1680, y: 340, w: 150, h: 28, type: 'small', oneWay: true, crumble: true },
+      { x: 1920, y: 265, w: 200, h: 32, type: 'bridge', oneWay: true },
+      { x: 2210, y: 350, w: 150, h: 28, type: 'small', oneWay: true, crumble: true },
+      { x: 2450, y: 350, w: 150, h: 28, type: 'small', oneWay: true, crumble: true },
+      { x: 2700, y: GROUND_Y, w: 600, h: 120, type: 'stone' },
+      { x: 3390, y: 380, w: 160, h: 28, type: 'small', oneWay: true, crumble: true },
+      { x: 3640, y: 325, w: 160, h: 28, type: 'small', oneWay: true, crumble: true },
+      { x: 3880, y: GROUND_Y, w: 420, h: 120, type: 'stone' },
+    ],
+    spikes: [
+      { x: 1630, y: GROUND_Y-38, w: 108, h: 38, big: true },
+      { x: 2960, y: GROUND_Y-38, w: 108, h: 38, big: true },
+    ],
+    props: [
+      { x: 100,  y: GROUND_Y, type: 'lantern' },
+      { x: 1500, y: GROUND_Y, type: 'torii', isCheckpoint: true },
+      { x: 2750, y: GROUND_Y, type: 'torii', isCheckpoint: true },
+      { x: 4080, y: GROUND_Y, type: 'torii', isActExit: true },
+    ],
+    hearts: [[2010, 220], [3180, 405]],
+    orbs: [[700,340],[930,285],[1200,235],[1270,235],[2000,220],[2270,305],[2510,305],[3460,335],[3710,280],[3960,400]],
+    enemies: [
+      { type: 'krampus',  x: 420,  y: GROUND_Y, minX: 250,  maxX: 520 },
+      { type: 'gargoyle', x: 960,  y: 190,      minX: 720,  maxX: 1180 },
+      { type: 'skeleton', x: 1220, y: 280,      minX: 1120, maxX: 1320 },
+      { type: 'krampus',  x: 1920, y: GROUND_Y, minX: 1760, maxX: 2050 },
+      { type: 'gargoyle', x: 2360, y: 200,      minX: 2150, maxX: 2620 },
+      { type: 'krampus',  x: 2860, y: GROUND_Y, minX: 2780, maxX: 2940 },
+      { type: 'skeleton', x: 3160, y: GROUND_Y, minX: 3080, maxX: 3260 },
+      { type: 'gargoyle', x: 3560, y: 195,      minX: 3340, maxX: 3820 },
+      { type: 'krampus',  x: 3980, y: GROUND_Y, minX: 3890, maxX: 4070 },
+    ]
+  },
+
+  // ACT IV: Проклятый Лес Йоля (4550px) — Full Gauntlet: Knights (3 HP), Wolves, Wraiths, Krampus
+  {
+    id: 4, short: 'Акт IV', name: 'Акт IV: Проклятый Лес Йоля',
+    nextDesc: 'Лес позади. Впереди — Алтарь Кровавой Луны и Владыка Крампус!',
+    tint: 'rgba(8, 22, 24, 0.36)', width: 4550, goalX: 4340,
+    platforms: [
+      { x: 0,    y: GROUND_Y, w: 660, h: 120, type: 'stone' },
+      { x: 750,  y: 385, w: 180, h: 30, type: 'chains', oneWay: true, moveX: 110, spd: 0.03 },
+      { x: 1100, y: GROUND_Y, w: 640, h: 120, type: 'stone' },
+      { x: 1300, y: 320, w: 220, h: 32, type: 'bridge', oneWay: true },
+      { x: 1830, y: 370, w: 150, h: 28, type: 'small', oneWay: true, crumble: true },
+      { x: 2070, y: 320, w: 170, h: 30, type: 'chains', oneWay: true, moveY: 75, spd: 0.032 },
+      { x: 2350, y: GROUND_Y, w: 720, h: 120, type: 'stone' },
+      { x: 2620, y: 325, w: 190, h: 32, type: 'bridge', oneWay: true },
+      { x: 3170, y: 380, w: 150, h: 28, type: 'small', oneWay: true, crumble: true },
+      { x: 3420, y: 340, w: 180, h: 30, type: 'chains', oneWay: true, moveX: 120, spd: 0.032 },
+      { x: 3780, y: GROUND_Y, w: 770, h: 120, type: 'stone' },
+    ],
+    spikes: [
+      { x: 1380, y: GROUND_Y-38, w: 108, h: 38, big: true },
+      { x: 2680, y: GROUND_Y-38, w: 108, h: 38, big: true },
+      { x: 3980, y: GROUND_Y-34, w: 68, h: 34, big: false },
+    ],
+    props: [
+      { x: 100,  y: GROUND_Y, type: 'lantern' },
+      { x: 1150, y: GROUND_Y, type: 'torii', isCheckpoint: true },
+      { x: 2410, y: GROUND_Y, type: 'torii', isCheckpoint: true },
+      { x: 4320, y: GROUND_Y, type: 'torii', isActExit: true },
+    ],
+    hearts: [[1400, 275], [2700, 280], [3850, 405]],
+    orbs: [[480,400],[840,330],[1360,275],[1450,275],[1900,325],[2140,220],[2680,280],[3230,335],[3510,285],[4150,400]],
+    enemies: [
+      { type: 'wolf',     x: 450,  y: GROUND_Y, minX: 250,  maxX: 620 },
+      { type: 'knight',   x: 560,  y: GROUND_Y, minX: 360,  maxX: 630 },
+      { type: 'wraith',   x: 920,  y: 230,      minX: 700,  maxX: 1120 },
+      { type: 'knight',   x: 1260, y: GROUND_Y, minX: 1170, maxX: 1360 },
+      { type: 'wolf',     x: 1620, y: GROUND_Y, minX: 1500, maxX: 1710 },
+      { type: 'wraith',   x: 2000, y: 215,      minX: 1760, maxX: 2260 },
+      { type: 'krampus',  x: 2560, y: GROUND_Y, minX: 2440, maxX: 2660 },
+      { type: 'knight',   x: 2920, y: GROUND_Y, minX: 2800, maxX: 3040 },
+      { type: 'gargoyle', x: 3380, y: 200,      minX: 3140, maxX: 3720 },
+      { type: 'wolf',     x: 3890, y: GROUND_Y, minX: 3800, maxX: 3960 },
+      { type: 'knight',   x: 4160, y: GROUND_Y, minX: 4060, maxX: 4290 },
+    ]
+  },
+
+  // ACT V: Алтарь Кровавой Луны (2850px) — Approach + BOSS ARENA + Tree 2027
+  {
+    id: 5, short: 'Акт V', name: 'Акт V: Алтарь Кровавой Луны',
+    nextDesc: '',
+    tint: 'rgba(42, 4, 16, 0.42)', width: 2950, goalX: 2660,
+    bossTriggerX: 1560, arenaMinX: 1480, arenaMaxX: 2380,
+    platforms: [
+      { x: 0,    y: GROUND_Y, w: 640, h: 120, type: 'stone' },
+      { x: 730,  y: 380, w: 220, h: 32, type: 'bridge', oneWay: true },
+      { x: 1040, y: GROUND_Y, w: 340, h: 120, type: 'stone' },
+      // BOSS ARENA + FINAL SANCTUARY
+      { x: 1460, y: GROUND_Y, w: 1490, h: 120, type: 'stone' },
+      { x: 1620, y: 320, w: 170, h: 28, type: 'small', oneWay: true },
+      { x: 2080, y: 320, w: 170, h: 28, type: 'small', oneWay: true },
+    ],
+    spikes: [
+      { x: 380, y: GROUND_Y-34, w: 68, h: 34, big: false },
+    ],
+    props: [
+      { x: 110,  y: GROUND_Y, type: 'lantern' },
+      { x: 1100, y: GROUND_Y, type: 'torii', isCheckpoint: true },
+      { x: 1520, y: GROUND_Y, type: 'lantern' },
+      { x: 2340, y: GROUND_Y, type: 'lantern' },
+      { x: 2620, y: GROUND_Y, type: 'tree', isGoal: true },
+    ],
+    hearts: [[1260, 405], [1700, 275], [2160, 275]],
+    orbs: [[240,400],[800,335],[870,335],[1180,400],[1700,275],[2160,275],[2480,400],[2540,400]],
+    enemies: [
+      { type: 'knight',   x: 520,  y: GROUND_Y, minX: 460,  maxX: 610 },
+      { type: 'gargoyle', x: 860,  y: 210,      minX: 680,  maxX: 1060 },
+      { type: 'wolf',     x: 1240, y: GROUND_Y, minX: 1060, maxX: 1340 },
+    ]
+  }
+];
+
+// ================== SAVE & ACT SELECTOR ==================
+let unlockedAct = Math.max(1, parseInt(localStorage.getItem('yule_cat_act') || '1', 10));
+let selectedActIdx = 0;
+
+function renderActSelector() {
+  const box = document.getElementById('act-selector');
+  box.innerHTML = '';
+  ACTS.forEach((a, idx) => {
+    const b = document.createElement('button');
+    const locked = (idx + 1) > unlockedAct;
+    b.className = 'act-btn' + (idx === selectedActIdx ? ' selected' : '') + (locked ? ' locked' : '');
+    b.textContent = (locked ? '🔒 ' : '') + a.short;
+    b.onclick = () => {
+      if (locked) return;
+      selectedActIdx = idx;
+      renderActSelector();
+    };
+    box.appendChild(b);
+  });
+}
+renderActSelector();
+
+// ================== GAME STATE ==================
+let state = 'start'; // start | play | actClear | win
+let actIdx = 0, act = ACTS[0];
+let camX = 0, tick = 0, hitStop = 0, shake = 0;
+let runStartTime = 0, totalOrbs = 0, totalKills = 0, totalDeaths = 0;
+let checkpoint = { x: 90, y: GROUND_Y - 82 };
+const ABILITY_UNLOCKS = {
+  1: { icon: '🗡️', name: 'Кунай Тени', desc: 'Метай быстрые алые кунаи во врагов на расстоянии (клавиша E / Q / СКМ или кнопка 🗡️). 3 заряда с авто-перезарядкой.' },
+  2: { icon: '🌪️', name: 'Тройной Прыжок', desc: 'Пассивка: кот освоил воздушный кувырок и теперь может прыгать в воздухе 2 раза подряд (всего 3 прыжка)!' },
+  3: { icon: '🌙', name: 'Кровавая Волна Катаны', desc: 'Пассивка: каждый удар катаной выпускает вперёд режущий алый полумесяц, пробивающий броню Рыцарей!' },
+  4: { icon: '🛡️', name: 'Щит Алой Луны', desc: 'Активация (клавиша R / F или кнопка 🛡️): 4.5 сек рунической ауры, поглощает 1 удар, жжёт врагов рядом и ускоряет кунаи ×2!' },
+};
+let platforms = [], spikes = [], props = [], orbs = [], hearts = [], enemies = [], shockwaves = [], projectiles = [], particles = [], afterimages = [], snow = [], rings = [], floatTexts = [];
+let lastSafePos = { x: 90, y: GROUND_Y - 82 };
+let transitionTimer = null;
+let boss = null;
+let player = {};
+let lastPred = null;
+
+for (let i = 0; i < 95; i++) {
+  const depth = Math.random() < 0.45 ? 0 : (Math.random() < 0.75 ? 1 : 2);
+  snow.push({
+    x: Math.random() * W, y: Math.random() * H,
+    depth,
+    r: depth === 0 ? 1.5 : (depth === 1 ? 2.5 : 3.5),
+    vy: (0.45 + depth * 0.55) + Math.random() * 0.6,
+    vx: -(0.25 + depth * 0.35) - Math.random() * 0.4,
+    petal: Math.random() < 0.22,
+    phase: Math.random() * Math.PI * 2
+  });
+}
+
+function loadAct(idx, keepTotals=true) {
+  actIdx = idx;
+  act = ACTS[idx];
+  if (!keepTotals) { totalOrbs = 0; totalKills = 0; totalDeaths = 0; runStartTime = Date.now(); }
+  if (idx + 1 > unlockedAct) {
+    unlockedAct = idx + 1;
+    localStorage.setItem('yule_cat_act', String(unlockedAct));
+    renderActSelector();
+  }
+
+  platforms = act.platforms.map(p => ({
+    ...p, baseX: p.x, baseY: p.y, prevX: p.x, prevY: p.y,
+    crumbleState: 0, crumbleTimer: 0 // 0=solid, 1=shaking, 2=fallen
+  }));
+  spikes = act.spikes.map(s => ({ ...s }));
+  props = act.props.map(pr => ({ ...pr, reached: false }));
+  orbs = act.orbs.map(([x, y], i) => ({ x, y, taken: false, phase: i * 0.6 }));
+  hearts = (act.hearts || []).map(([x, y], i) => ({ x, y, taken: false, phase: i }));
+
+  enemies = act.enemies.map(e => {
+    const sp = ENEMY_SPEC[e.type];
+    const startY = sp.fly ? e.y : (e.y - sp.h);
+    return {
+      ...e, w: sp.w, h: sp.h, drawH: sp.drawH,
+      y: startY, baseY: startY,
+      hp: sp.hp, maxHp: sp.hp, spd: sp.spd,
+      stridePx: sp.stridePx, fly: sp.fly, flyHz: sp.flyHz || 0.15,
+      dir: -1, alive: true, hurtFlash: 0, strideDist: Math.random() * 40, animTimer: Math.random() * 10
+    };
+  });
+
+  boss = act.bossTriggerX ? {
+    x: 2180, y: GROUND_Y - 126, w: 96, h: 126, drawH: 152,
+    hp: 20, maxHp: 20, dir: -1, active: false, alive: true,
+    state: 'idle', timer: 60, vx: 0, hurtFlash: 0, strideDist: 0, stepFrame: 0
+  } : null;
+  document.getElementById('boss-bar-wrap').style.display = 'none';
+
+  shockwaves = []; projectiles = []; particles = []; afterimages = []; rings = []; floatTexts = [];
+  checkpoint = { x: 90, y: GROUND_Y - 82 };
+  lastSafePos = { x: 90, y: GROUND_Y - 82 };
+  const ab = {
+    kunai: idx >= 1,
+    tripleJump: idx >= 2,
+    bloodWave: idx >= 3,
+    bloodShield: idx >= 4,
+  };
+  player = {
+    x: checkpoint.x, y: checkpoint.y, w: 46, h: 78,
+    vx: 0, vy: 0, dir: 1,
+    onGround: false, coyote: 0, jumpBuf: 0, jumpsLeft: ab.tripleJump ? 3 : 2, maxJumps: ab.tripleJump ? 3 : 2,
+    hp: 4, maxHp: 4, invuln: 0,
+    atkTimer: 0, atkCd: 0, atkHitSet: new Set(),
+    dashTimer: 0, dashCd: 0,
+    strideDist: 0, lastStepIdx: -1,
+    ab,
+    kunaiAmmo: 3, kunaiMax: 3, kunaiRegen: 0, kunaiCd: 0,
+    shieldTimer: 0, shieldCd: 0,
+  };
+  document.getElementById('btn-kunai').style.display = ab.kunai ? 'flex' : 'none';
+  document.getElementById('btn-shield').style.display = ab.bloodShield ? 'flex' : 'none';
+  camX = 0; hitStop = 0; shake = 0;
+  updateHUD();
+  showZoneBanner(act.name);
+}
+
+function respawnAtCheckpoint() {
+  player.x = checkpoint.x; player.y = checkpoint.y;
+  lastSafePos = { x: checkpoint.x, y: checkpoint.y };
+  player.vx = 0; player.vy = 0;
+  player.hp = player.maxHp; player.invuln = 90;
+  player.dashTimer = 0; player.shieldTimer = 0;
+  player.kunaiAmmo = player.kunaiMax;
+  projectiles = []; shockwaves = [];
+  for (const p of platforms) { if (p.crumble) { p.crumbleState = 0; p.crumbleTimer = 0; } }
+  if (boss && boss.active && boss.alive) {
+    boss.hp = boss.maxHp; boss.x = 2180; boss.active = false; boss.state = 'idle'; boss.timer = 60;
+    document.getElementById('boss-bar-wrap').style.display = 'none';
+  }
+  document.getElementById('death-screen').classList.add('hidden');
+  state = 'play';
+  updateHUD();
+}
+
+function updateHUD() {
+  document.getElementById('hp-pill').textContent = '❤️'.repeat(Math.max(0, player.hp)) + '🖤'.repeat(Math.max(0, player.maxHp - player.hp));
+  document.getElementById('orb-count').textContent = totalOrbs;
+  document.getElementById('kill-count').textContent = totalKills;
+  const pct = Math.min(100, Math.max(0, Math.round((player.x / Math.max(1, act.goalX - 90)) * 100)));
+  document.getElementById('act-pill').textContent = `${act.short} • ${pct}%`;
+  if (boss && boss.active && boss.alive) {
+    document.getElementById('boss-bar-fill').style.width = Math.max(0, (boss.hp / boss.maxHp) * 100) + '%';
+  }
+  const abBar = document.getElementById('ability-bar');
+  if (abBar && player.ab) {
+    let html = '';
+    if (player.ab.kunai) {
+      const dots = '●'.repeat(player.kunaiAmmo) + '○'.repeat(player.kunaiMax - player.kunaiAmmo);
+      html += `<div class="ab-pill ${player.kunaiAmmo === 0 ? 'cd' : ''}">🗡️ [E] ${dots}</div>`;
+    }
+    if (player.ab.tripleJump) {
+      html += `<div class="ab-pill">🌪️ Прыжок ×3</div>`;
+    }
+    if (player.ab.bloodWave) {
+      html += `<div class="ab-pill">🌙 Волна</div>`;
+    }
+    if (player.ab.bloodShield) {
+      const st = player.shieldTimer > 0
+        ? `АКТИВЕН ${(player.shieldTimer/60).toFixed(1)}с`
+        : (player.shieldCd > 0 ? `${Math.ceil(player.shieldCd/60)}с` : 'ГОТОВ');
+      const cls = player.shieldTimer > 0 ? 'active' : (player.shieldCd > 0 ? 'cd' : '');
+      html += `<div class="ab-pill ${cls}">🛡️ [R] ${st}</div>`;
+    }
+    abBar.innerHTML = html;
+  }
+  updatePCActionBar();
+}
+
+function updatePCActionBar() {
+  if (!player || !player.ab) return;
+  const atkBtn = document.getElementById('pc-atk');
+  const atkCd = document.getElementById('pc-atk-cd');
+  const atkLbl = document.getElementById('pc-atk-lbl');
+  if (atkBtn) {
+    atkLbl.textContent = player.ab.bloodWave ? 'Катана+🌙' : 'Катана';
+    atkCd.style.width = player.atkCd > 0 ? Math.round((player.atkCd / 20) * 100) + '%' : '0%';
+  }
+  const dashCd = document.getElementById('pc-dash-cd');
+  if (dashCd) dashCd.style.width = player.dashCd > 0 ? Math.round((player.dashCd / 42) * 100) + '%' : '0%';
+
+  const kBtn = document.getElementById('pc-kunai');
+  const kLbl = document.getElementById('pc-kunai-lbl');
+  const kCd = document.getElementById('pc-kunai-cd');
+  if (kBtn) {
+    if (player.ab.kunai) {
+      kBtn.classList.remove('locked');
+      kLbl.textContent = '●'.repeat(player.kunaiAmmo) + '○'.repeat(player.kunaiMax - player.kunaiAmmo);
+      kCd.style.width = (player.kunaiAmmo < player.kunaiMax) ? Math.round((player.kunaiRegen / 82) * 100) + '%' : '0%';
+    } else {
+      kBtn.classList.add('locked');
+      kLbl.textContent = 'Акт II';
+      kCd.style.width = '0%';
+    }
+  }
+  const sBtn = document.getElementById('pc-shield');
+  const sLbl = document.getElementById('pc-shield-lbl');
+  const sCd = document.getElementById('pc-shield-cd');
+  if (sBtn) {
+    if (player.ab.bloodShield) {
+      sBtn.classList.remove('locked');
+      if (player.shieldTimer > 0) {
+        sBtn.classList.add('active');
+        sLbl.textContent = (player.shieldTimer / 60).toFixed(1) + 'с';
+        sCd.style.width = Math.round((player.shieldTimer / 270) * 100) + '%';
+      } else {
+        sBtn.classList.remove('active');
+        sLbl.textContent = player.shieldCd > 0 ? Math.ceil(player.shieldCd / 60) + 'с' : 'Щит';
+        sCd.style.width = player.shieldCd > 0 ? Math.round((player.shieldCd / 720) * 100) + '%' : '0%';
+      }
+    } else {
+      sBtn.classList.add('locked');
+      sBtn.classList.remove('active');
+      sLbl.textContent = 'Акт V';
+      sCd.style.width = '0%';
+    }
+  }
+}
+
+let bannerTimer = null;
+function showZoneBanner(text) {
+  const el = document.getElementById('zone-banner');
+  el.textContent = text;
+  el.style.opacity = '1';
+  clearTimeout(bannerTimer);
+  bannerTimer = setTimeout(() => { el.style.opacity = '0'; }, 2600);
+}
+
+function burst(x, y, color, count=12) {
+  for (let i = 0; i < count; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const sp = 1.4 + Math.random() * 4.2;
+    particles.push({
+      x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 1.4,
+      life: 16 + Math.random() * 16, maxLife: 32, color, size: 3 + Math.random() * 3
+    });
+  }
+}
+
+function addRing(x, y, color, maxR=44, life=16) {
+  rings.push({ x, y, r: 8, maxR, color, life, maxLife: life });
+}
+function addFloatText(x, y, text, color='#fff0f3') {
+  floatTexts.push({ x, y, text, color, life: 38, maxLife: 38 });
+}
+function snowStepPuff(x, y) {
+  for (let i = 0; i < 4; i++) {
+    particles.push({
+      x: x + (Math.random()-0.5)*14, y: y - 2,
+      vx: (Math.random()-0.5)*1.4, vy: -0.6 - Math.random()*1.2,
+      life: 12 + Math.random()*8, maxLife: 20, color: '#dceeff', size: 3
+    });
+  }
+}
+
+// ================== INPUT (Keyboard + Mouse LMB/RMB + Touch) ==================
+const keys = { left: false, right: false };
+function triggerJump() { if (state === 'play') player.jumpBuf = 8; }
+function triggerAttack() {
+  if (state !== 'play') return;
+  if (player.atkCd <= 0) {
+    player.atkTimer = 14;
+    player.atkCd = 20;
+    player.atkHitSet.clear();
+    SFX.slash();
+    if (player.ab && player.ab.bloodWave) {
+      SFX.wave();
+      shake = Math.max(shake, 3);
+      projectiles.push({
+        kind: 'wave',
+        x: player.dir === 1 ? player.x + player.w + 4 : player.x - 36,
+        y: player.y + 2, w: 38, h: 74,
+        vx: player.dir * 10.2, dir: player.dir,
+        life: 30, maxLife: 30, pierce: true, hitSet: new Set(), trail: []
+      });
+    }
+  }
+}
+function triggerKunai() {
+  if (state !== 'play' || !player.ab || !player.ab.kunai) return;
+  if (player.kunaiAmmo > 0 && player.kunaiCd <= 0) {
+    player.kunaiAmmo--;
+    player.kunaiCd = 13;
+    SFX.kunai();
+    const startX = player.dir === 1 ? player.x + player.w + 2 : player.x - 34;
+    const startY = player.y + 28;
+    projectiles.push({
+      kind: 'kunai',
+      x: startX, y: startY, w: 36, h: 14,
+      vx: player.dir * 14.8, dir: player.dir,
+      life: 48, maxLife: 48, pierce: false, hitSet: new Set(), trail: []
+    });
+    burst(startX + (player.dir === 1 ? 0 : 34), startY + 7, '#ff5978', 8);
+    addRing(startX + 12, startY + 7, '#ff5978', 22, 10);
+    updateHUD();
+  }
+}
+function triggerShield() {
+  if (state !== 'play' || !player.ab || !player.ab.bloodShield) return;
+  if (player.shieldCd <= 0 && player.shieldTimer <= 0) {
+    player.shieldTimer = 270; // 4.5s
+    player.shieldCd = 720;    // 12s
+    SFX.shield();
+    shake = Math.max(shake, 4);
+    burst(player.x + player.w/2, player.y + player.h/2, '#ffd166', 24);
+    addRing(player.x + player.w/2, player.y + player.h/2, '#ffd166', 76, 18);
+    addFloatText(player.x + player.w/2, player.y - 10, '🛡️ ЩИТ ЛУНЫ!', '#ffd166');
+    updateHUD();
+  }
+}
+function triggerDash() {
+  if (state !== 'play') return;
+  if (player.dashCd <= 0 && player.dashTimer <= 0) {
+    player.dashTimer = 12;
+    player.dashCd = 42;
+    player.invuln = Math.max(player.invuln, 15);
+    player.vy = 0;
+    player.vx = player.dir * 12.5;
+    SFX.dash();
+    burst(player.x + player.w/2, player.y + player.h/2, '#ff3355', 10);
+  }
+}
+
+window.addEventListener('keydown', e => {
+  if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = true;
+  if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = true;
+  if ((e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') && !e.repeat) {
+    e.preventDefault(); triggerJump();
+  }
+  if ((e.code === 'KeyZ' || e.code === 'KeyX') && !e.repeat) triggerAttack();
+  if ((e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyC') && !e.repeat) triggerDash();
+  if ((e.code === 'KeyE' || e.code === 'KeyQ') && !e.repeat) triggerKunai();
+  if ((e.code === 'KeyR' || e.code === 'KeyF') && !e.repeat) triggerShield();
+});
+window.addEventListener('keyup', e => {
+  if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = false;
+  if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = false;
+});
+
+// PC Mouse controls: LMB = Katana Slash, RMB = Dash!
+canvas.addEventListener('mousedown', e => {
+  if (state !== 'play') return;
+  if (e.button === 0) { e.preventDefault(); triggerAttack(); }
+  else if (e.button === 1) { e.preventDefault(); triggerKunai(); }
+  else if (e.button === 2) { e.preventDefault(); triggerDash(); }
+});
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+function bindTouch(id, onDown, onUp) {
+  const el = document.getElementById(id);
+  const start = e => { e.preventDefault(); el.classList.add('active'); onDown(); };
+  const end = e => { e.preventDefault(); el.classList.remove('active'); if (onUp) onUp(); };
+  el.addEventListener('touchstart', start, { passive: false });
+  el.addEventListener('touchend', end, { passive: false });
+  el.addEventListener('touchcancel', end, { passive: false });
+  el.addEventListener('mousedown', start);
+  el.addEventListener('mouseup', end);
+  el.addEventListener('mouseleave', end);
+}
+bindTouch('btn-left',  () => keys.left = true,  () => keys.left = false);
+bindTouch('btn-right', () => keys.right = true, () => keys.right = false);
+bindTouch('btn-jump',  () => triggerJump());
+bindTouch('btn-atk',   () => triggerAttack());
+bindTouch('btn-dash',   () => triggerDash());
+bindTouch('btn-kunai',  () => triggerKunai());
+bindTouch('btn-shield', () => triggerShield());
+
+function bindPCBtn(id, fn) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.addEventListener('mousedown', e => { e.preventDefault(); e.stopPropagation(); fn(); });
+}
+bindPCBtn('pc-atk',    () => triggerAttack());
+bindPCBtn('pc-dash',   () => triggerDash());
+bindPCBtn('pc-kunai',  () => triggerKunai());
+bindPCBtn('pc-shield', () => triggerShield());
+
+// ================== PHYSICS & UPDATE (Fixed 60Hz) ==================
+function rectHit(a, b) {
+  return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+}
+
+function diePlayer(reason = 'Тьма поглотила самурая, но путь ещё не окончен.') {
+  if (state === 'dead') return;
+  state = 'dead';
+  totalDeaths++;
+  shake = 16;
+  SFX.death();
+  burst(player.x + player.w/2, player.y + player.h/2, '#ff2a48', 34);
+  addRing(player.x + player.w/2, player.y + player.h/2, '#ff2a48', 85, 22);
+  document.getElementById('death-reason').textContent = reason;
+  document.getElementById('death-act').textContent = act.name;
+  document.getElementById('death-count').textContent = totalDeaths;
+  document.getElementById('death-screen').classList.remove('hidden');
+  updateHUD();
+}
+
+function hurtPlayer(reason = 'Враги Ночи Йоля одолели кота-самурая.') {
+  if (state !== 'play' || player.invuln > 0) return;
+  if (player.shieldTimer > 0) {
+    player.shieldTimer = 0;
+    player.invuln = 60;
+    shake = 9;
+    SFX.shieldBreak();
+    burst(player.x + player.w/2, player.y + player.h/2, '#ffd166', 28);
+    addRing(player.x + player.w/2, player.y + player.h/2, '#ffd166', 84, 18);
+    addFloatText(player.x + player.w/2, player.y - 12, '🛡️ БЛОК!', '#ffd166');
+    updateHUD();
+    return;
+  }
+  player.hp--;
+  player.invuln = 75;
+  player.vy = -8.5;
+  player.vx = -player.dir * 5;
+  player.dashTimer = 0;
+  shake = 10;
+  SFX.hurt();
+  burst(player.x + player.w/2, player.y + player.h/2, '#ff2a48', 16);
+  addFloatText(player.x + player.w/2, player.y - 8, '-1 ❤️', '#ff4d6d');
+  updateHUD();
+  if (player.hp <= 0) diePlayer(reason);
+}
+
+function updatePlatforms() {
+  for (const p of platforms) {
+    p.prevX = p.x; p.prevY = p.y;
+    if (p.moveX) p.x = p.baseX + Math.sin(tick * p.spd) * p.moveX;
+    if (p.moveY) p.y = p.baseY + Math.sin(tick * p.spd) * p.moveY;
+    if (p.crumble) {
+      if (p.crumbleState === 1) {
+        p.crumbleTimer--;
+        if (p.crumbleTimer <= 0) {
+          p.crumbleState = 2; p.crumbleTimer = 150;
+          burst(p.x + p.w/2, p.y + 10, '#bfe0ff', 10);
+        }
+      } else if (p.crumbleState === 2) {
+        p.crumbleTimer--;
+        if (p.crumbleTimer <= 0) p.crumbleState = 0;
+      }
+    }
+  }
+}
+
+function updateBoss(atkBox) {
+  if (!boss || !boss.alive) return;
+  if (!boss.active) {
+    if (player.x > act.bossTriggerX) {
+      boss.active = true;
+      document.getElementById('boss-bar-wrap').style.display = 'block';
+      SFX.bossRoar();
+      shake = 12;
+      showZoneBanner('👹 БОСС: ВЛАДЫКА КРАМПУС!');
+      updateHUD();
+    }
+    return;
+  }
+
+  if (boss.hurtFlash > 0) boss.hurtFlash--;
+  const prevX = boss.x;
+
+  if (boss.state === 'idle') {
+    boss.dir = (player.x < boss.x) ? -1 : 1;
+    boss.vx = boss.dir * 1.4;
+    boss.timer--;
+    if (boss.timer <= 0) {
+      const r = Math.random();
+      if (r < 0.48) { boss.state = 'charge'; boss.timer = 48; boss.vx = boss.dir * 6.8; SFX.bossRoar(); }
+      else if (r < 0.82) { boss.state = 'slam'; boss.timer = 38; boss.vx = 0; }
+      else { boss.state = 'summon'; boss.timer = 40; boss.vx = 0; }
+    }
+  } else if (boss.state === 'charge') {
+    boss.timer--;
+    if (boss.x < act.arenaMinX + 20 || boss.x + boss.w > act.arenaMaxX - 20 || boss.timer <= 0) {
+      boss.state = 'idle'; boss.timer = 52; boss.vx = 0;
+    }
+  } else if (boss.state === 'slam') {
+    boss.timer--;
+    if (boss.timer === 16) {
+      shake = 10; SFX.kill();
+      shockwaves.push({ x: boss.x + boss.w/2, y: GROUND_Y - 26, vx: -6.2, w: 34, h: 26, life: 110 });
+      shockwaves.push({ x: boss.x + boss.w/2, y: GROUND_Y - 26, vx:  6.2, w: 34, h: 26, life: 110 });
+      burst(boss.x + boss.w/2, GROUND_Y, '#ff2a48', 18);
+    }
+    if (boss.timer <= 0) { boss.state = 'idle'; boss.timer = 55; }
+  } else if (boss.state === 'summon') {
+    boss.timer--;
+    if (boss.timer === 18 && enemies.filter(e => e.alive).length < 2) {
+      const sp = ENEMY_SPEC.wraith;
+      enemies.push({
+        type: 'wraith', x: boss.x, y: 210, baseY: 210, minX: act.arenaMinX + 40, maxX: act.arenaMaxX - 80,
+        w: sp.w, h: sp.h, drawH: sp.drawH, hp: 1, maxHp: 1, spd: 2.1, stridePx: 0, fly: true, flyHz: 0.16,
+        dir: -1, alive: true, hurtFlash: 0, strideDist: 0, animTimer: 0
+      });
+      burst(boss.x + boss.w/2, 220, '#ff4d6d', 14);
+    }
+    if (boss.timer <= 0) { boss.state = 'idle'; boss.timer = 55; }
+  }
+
+  boss.x = Math.max(act.arenaMinX + 10, Math.min(act.arenaMaxX - boss.w - 10, boss.x + boss.vx));
+  // Distance-driven stride for Boss!
+  boss.strideDist += Math.abs(boss.x - prevX);
+  const bf = Math.floor(boss.strideDist / 34) % 4;
+  if (bf !== boss.stepFrame && (bf === 0 || bf === 2) && Math.abs(boss.x - prevX) > 0.5) {
+    snowStepPuff(boss.x + boss.w/2, boss.y + boss.h);
+  }
+  boss.stepFrame = bf;
+
+  // Boss hit by Katana
+  if (atkBox && !player.atkHitSet.has('boss') && rectHit(atkBox, boss)) {
+    player.atkHitSet.add('boss');
+    boss.hp--;
+    boss.hurtFlash = 10;
+    hitStop = 3; shake = 5;
+    SFX.hit();
+    burst(boss.x + boss.w/2, boss.y + boss.h/2, '#ff5978', 14);
+    updateHUD();
+    if (boss.hp <= 0) {
+      boss.alive = false;
+      totalKills++;
+      shake = 18; hitStop = 8;
+      SFX.win();
+      burst(boss.x + boss.w/2, boss.y + boss.h/2, '#ff2a48', 45);
+      document.getElementById('boss-bar-wrap').style.display = 'none';
+      showZoneBanner('✨ ВЛАДЫКА КРАМПУС ПОВЕРЖЕН! ИДИ К ЕЛИ 2027!');
+    }
+  }
+
+  // Boss contact damage
+  if (boss.alive && rectHit(player, { x: boss.x + 14, y: boss.y + 14, w: boss.w - 28, h: boss.h - 18 })) {
+    hurtPlayer();
+  }
+}
+
+function update() {
+  tick++;
+  const wind = Math.sin(tick * 0.014) * 0.45;
+  for (const s of snow) {
+    s.x += s.vx + wind * (s.depth + 1) * 0.45 + Math.sin(tick * 0.03 + s.phase) * 0.25;
+    s.y += s.vy;
+    if (s.y > H + 6) { s.y = -6; s.x = Math.random() * W; }
+    if (s.x < -6) s.x = W + 6;
+    if (s.x > W + 6) s.x = -6;
+  }
+
+  if (state !== 'play') return;
+  if (hitStop > 0) { hitStop--; return; }
+  if (shake > 0) shake *= 0.85;
+
+  updatePlatforms();
+
+  // Player Movement & Dash
+  if (player.dashTimer > 0) {
+    player.dashTimer--;
+    player.vy = 0;
+    if (tick % 2 === 0) {
+      afterimages.push({ x: player.x, y: player.y, dir: player.dir, life: 10 });
+    }
+  } else {
+    const accel = player.onGround ? 1.0 : 0.68;
+    const maxSpd = 5.5;
+    if (keys.left) { player.vx = Math.max(-maxSpd, player.vx - accel); player.dir = -1; }
+    else if (keys.right) { player.vx = Math.min(maxSpd, player.vx + accel); player.dir = 1; }
+    else { player.vx *= player.onGround ? 0.74 : 0.92; if (Math.abs(player.vx) < 0.18) player.vx = 0; }
+    player.vy = Math.min(14.5, player.vy + 0.62);
+  }
+
+  // Coyote & Jump buffer (Double Jump in Act I-II, Triple Jump from Act III!)
+  if (player.onGround) { player.coyote = 8; player.jumpsLeft = player.maxJumps; }
+  else if (player.coyote > 0) player.coyote--;
+
+  if (player.jumpBuf > 0) {
+    player.jumpBuf--;
+    if (player.coyote > 0) {
+      player.vy = -13.2; player.onGround = false; player.coyote = 0;
+      player.jumpsLeft = player.maxJumps - 1; player.jumpBuf = 0;
+      SFX.jump(); snowStepPuff(player.x + player.w/2, player.y + player.h);
+    } else if (player.jumpsLeft > 0) {
+      player.vy = -11.9; player.jumpsLeft--; player.jumpBuf = 0;
+      SFX.djump();
+      const isThird = (player.maxJumps === 3 && player.jumpsLeft === 0);
+      const col = isThird ? '#ffd166' : '#ff4d6d';
+      burst(player.x + player.w/2, player.y + player.h, col, 14);
+      addRing(player.x + player.w/2, player.y + player.h - 4, col, isThird ? 46 : 34, 14);
+      if (isThird) addFloatText(player.x + player.w/2, player.y - 6, '🌪️ ×3', '#ffd166');
+    }
+  }
+
+  // Horizontal bounds (lock inside Boss Arena while boss alive)
+  const prevX = player.x;
+  let minBound = 0, maxBound = act.width - player.w;
+  if (boss && boss.active && boss.alive) {
+    minBound = act.arenaMinX; maxBound = act.arenaMaxX - player.w;
+  }
+  player.x = Math.max(minBound, Math.min(maxBound, player.x + player.vx));
+
+  // Vertical movement & Platform collisions
+  const prevBottom = player.y + player.h;
+  player.y += player.vy;
+  player.onGround = false;
+
+  for (const p of platforms) {
+    if (p.crumbleState === 2) continue;
+    if (player.x + player.w > p.x + 5 && player.x < p.x + p.w - 5) {
+      if (player.vy >= 0 && prevBottom <= p.prevY + 14 && player.y + player.h >= p.y) {
+        player.y = p.y - player.h;
+        player.vy = 0;
+        player.onGround = true;
+        // Carry player smoothly on moving platforms
+        player.x += (p.x - p.prevX);
+        if (p.crumble && p.crumbleState === 0) { p.crumbleState = 1; p.crumbleTimer = 34; }
+        // Remember last safe solid footing for pit fall recovery
+        if (!p.crumble && !p.moveX && !p.moveY && p.w >= 180) {
+          const safeX = Math.max(p.x + 20, Math.min(p.x + p.w - player.w - 20, player.x));
+          const nearSpike = spikes.some(s => Math.abs((s.x + s.w/2) - (safeX + player.w/2)) < 70);
+          if (!nearSpike) lastSafePos = { x: safeX, y: p.y - player.h - 4 };
+        }
+      } else if (!p.oneWay && player.vy < 0 && player.y <= p.y + p.h && prevBottom > p.prevY + p.h) {
+        player.y = p.y + p.h;
+        player.vy = 0;
+      }
+    }
+  }
+
+  // ===== TRUE DISTANCE-DRIVEN WALK/RUN ENGINE FOR CAT =====
+  const movedX = Math.abs(player.x - prevX);
+  if (player.onGround && movedX > 0.35 && player.dashTimer <= 0) {
+    player.strideDist += movedX;
+    const stepIdx = Math.floor(player.strideDist / 28) % 4;
+    if (stepIdx !== player.lastStepIdx) {
+      player.lastStepIdx = stepIdx;
+      // Foot contact frames (0 and 2) emit snow puff + soft crunch!
+      if (stepIdx === 0 || stepIdx === 2) {
+        snowStepPuff(player.x + player.w/2, player.y + player.h);
+        SFX.step();
+      }
+    }
+  } else if (player.onGround && movedX <= 0.35) {
+    player.strideDist = 0;
+    player.lastStepIdx = -1;
+  }
+
+  // Pit fall: costs 1 HP! Never heals! Dies properly if HP hits 0.
+  if (player.y > H + 85) {
+    player.hp--;
+    player.vx = 0; player.vy = 0;
+    player.dashTimer = 0;
+    shake = 12;
+    SFX.hurt();
+    updateHUD();
+    if (player.hp <= 0) {
+      diePlayer('Кот сорвался в ледяную бездну...');
+      return;
+    } else {
+      player.x = lastSafePos.x;
+      player.y = lastSafePos.y;
+      player.invuln = 85;
+      addRing(player.x + player.w/2, player.y + player.h/2, '#ff4d6d', 48, 16);
+      addFloatText(player.x + player.w/2, player.y - 10, '-1 ❤️', '#ff4d6d');
+    }
+  }
+
+  if (player.invuln > 0) player.invuln--;
+  if (player.atkTimer > 0) player.atkTimer--;
+  if (player.atkCd > 0) player.atkCd--;
+  if (player.dashCd > 0) player.dashCd--;
+  if (player.kunaiCd > 0) player.kunaiCd--;
+  if (player.shieldTimer > 0) player.shieldTimer--;
+  if (player.shieldCd > 0) player.shieldCd--;
+  if (player.ab && player.ab.kunai && player.kunaiAmmo < player.kunaiMax) {
+    player.kunaiRegen += (player.shieldTimer > 0 ? 2 : 1);
+    if (player.kunaiRegen >= 82) {
+      player.kunaiRegen = 0;
+      player.kunaiAmmo++;
+      updateHUD();
+    }
+  }
+
+  // Update Player Projectiles (Kunai & Blood Wave)
+  for (let i = projectiles.length - 1; i >= 0; i--) {
+    const prj = projectiles[i];
+    prj.trail.push({ x: prj.x + prj.w/2, y: prj.y + prj.h/2 });
+    if (prj.trail.length > 6) prj.trail.shift();
+    prj.x += prj.vx;
+    prj.life--;
+    if (tick % 2 === 0) {
+      particles.push({
+        x: prj.x + prj.w/2, y: prj.y + prj.h/2 + (Math.random()-0.5)*(prj.kind==='wave'?34:6),
+        vx: -prj.dir * 1.5, vy: (Math.random()-0.5)*0.9,
+        life: 11, maxLife: 11, color: prj.kind === 'wave' ? '#ff2a48' : '#ff85a1', size: 3
+      });
+    }
+    let destroyed = prj.life <= 0;
+    if (!destroyed) {
+      for (const e of enemies) {
+        if (!e.alive || prj.hitSet.has(e)) continue;
+        if (rectHit(prj, e)) {
+          prj.hitSet.add(e);
+          e.hp--; e.hurtFlash = 10;
+          e.x = Math.max(e.minX, Math.min(e.maxX, e.x + prj.dir * 16));
+          addRing(e.x + e.w/2, e.y + e.h/2, prj.kind === 'wave' ? '#ff2a48' : '#ffd166', 36, 12);
+          hitStop = 2; shake = Math.max(shake, 4);
+          if (e.hp <= 0) {
+            e.alive = false; totalKills++; SFX.kill();
+            burst(e.x + e.w/2, e.y + e.h/2, '#ff3355', 18); updateHUD();
+          } else {
+            SFX.hit(); burst(e.x + e.w/2, e.y + e.h/2, '#ffd6e0', 10);
+          }
+          if (!prj.pierce) { destroyed = true; break; }
+        }
+      }
+    }
+    if (!destroyed && boss && boss.active && boss.alive && !prj.hitSet.has('boss') && rectHit(prj, boss)) {
+      prj.hitSet.add('boss');
+      boss.hp--; boss.hurtFlash = 9; SFX.hit();
+      burst(prj.x, prj.y, '#ff5978', 12); updateHUD();
+      if (boss.hp <= 0) {
+        boss.alive = false; totalKills++; shake = 18; hitStop = 8; SFX.win();
+        burst(boss.x + boss.w/2, boss.y + boss.h/2, '#ff2a48', 45);
+        document.getElementById('boss-bar-wrap').style.display = 'none';
+        showZoneBanner('✨ ВЛАДЫКА КРАМПУС ПОВЕРЖЕН! ИДИ К ЕЛИ 2027!');
+      }
+      if (!prj.pierce) destroyed = true;
+    }
+    if (destroyed) projectiles.splice(i, 1);
+  }
+
+  // Blood Shield close-range burn aura
+  if (player.shieldTimer > 0 && tick % 18 === 0) {
+    const aura = { x: player.x - 28, y: player.y - 18, w: player.w + 56, h: player.h + 36 };
+    for (const e of enemies) {
+      if (e.alive && rectHit(aura, e)) {
+        e.hp--; e.hurtFlash = 8; SFX.hit();
+        burst(e.x + e.w/2, e.y + e.h/2, '#ffd166', 10);
+        if (e.hp <= 0) { e.alive = false; totalKills++; SFX.kill(); updateHUD(); }
+      }
+    }
+  }
+
+  // Katana hitbox
+  const atkBox = player.atkTimer > 3 ? {
+    x: player.dir === 1 ? player.x + player.w - 8 : player.x - 74,
+    y: player.y + 2, w: 82, h: 72
+  } : null;
+
+  // Orbs & Hearts
+  for (const o of orbs) {
+    if (o.taken) continue;
+    const dx = (player.x + player.w/2) - o.x, dy = (player.y + player.h/2) - o.y;
+    if (dx*dx + dy*dy < 36*36) {
+      o.taken = true; totalOrbs++; SFX.orb(); burst(o.x, o.y, '#ff5978', 10); updateHUD();
+    }
+  }
+  for (const h of hearts) {
+    if (h.taken) continue;
+    const dx = (player.x + player.w/2) - h.x, dy = (player.y + player.h/2) - h.y;
+    if (dx*dx + dy*dy < 34*34) {
+      h.taken = true;
+      player.hp = Math.min(player.maxHp, player.hp + 1);
+      SFX.heal(); burst(h.x, h.y, '#ff4d88', 16); updateHUD();
+    }
+  }
+
+  // Spikes
+  for (const s of spikes) {
+    if (rectHit(player, { x: s.x + 8, y: s.y + 8, w: s.w - 16, h: s.h - 8 })) hurtPlayer();
+  }
+
+  // Enemies + Distance-driven stride engine for every enemy!
+  for (const e of enemies) {
+    if (!e.alive) continue;
+    if (e.hurtFlash > 0) e.hurtFlash--;
+    const ePrevX = e.x;
+    // Wolf & Krampus speed up slightly when player is nearby on same height
+    let spd = e.spd;
+    if ((e.type === 'wolf' || e.type === 'krampus') && Math.abs(player.y - e.y) < 90 && Math.abs(player.x - e.x) < 280) {
+      spd *= 1.3;
+    }
+    e.x += e.dir * spd;
+    if (e.x <= e.minX) { e.x = e.minX; e.dir = 1; }
+    if (e.x >= e.maxX) { e.x = e.maxX; e.dir = -1; }
+
+    if (e.fly) {
+      e.animTimer += e.flyHz;
+      e.y = e.baseY + Math.sin(tick * 0.055 + e.minX) * (e.type === 'gargoyle' ? 38 : 24);
+    } else {
+      e.strideDist += Math.abs(e.x - ePrevX);
+    }
+
+    // Katana hit
+    if (atkBox && !player.atkHitSet.has(e) && rectHit(atkBox, e)) {
+      player.atkHitSet.add(e);
+      e.hp--;
+      e.hurtFlash = 10;
+      e.x = Math.max(e.minX, Math.min(e.maxX, e.x + player.dir * 22));
+      hitStop = 3; shake = 5;
+      if (e.hp <= 0) {
+        e.alive = false; totalKills++; SFX.kill();
+        burst(e.x + e.w/2, e.y + e.h/2, '#ff3355', 18); updateHUD();
+      } else {
+        SFX.hit(); burst(e.x + e.w/2, e.y + e.h/2, '#ffd6e0', 9);
+      }
+      continue;
+    }
+
+    // Contact or stomp
+    if (rectHit(player, { x: e.x + 8, y: e.y + 8, w: e.w - 16, h: e.h - 10 })) {
+      if (player.vy > 0 && prevBottom <= e.y + 28 && e.type !== 'knight') {
+        e.hp--;
+        player.vy = -10.5; player.jumpsLeft = 1; hitStop = 3;
+        if (e.hp <= 0) {
+          e.alive = false; totalKills++; SFX.kill();
+          burst(e.x + e.w/2, e.y + e.h/2, '#ff6688', 16); updateHUD();
+        } else {
+          e.hurtFlash = 10; SFX.hit();
+        }
+      } else {
+        hurtPlayer();
+      }
+    }
+  }
+
+  // Boss & Shockwaves
+  updateBoss(atkBox);
+  for (let i = shockwaves.length - 1; i >= 0; i--) {
+    const sw = shockwaves[i];
+    sw.x += sw.vx; sw.life--;
+    if (rectHit(player, { x: sw.x - sw.w/2, y: sw.y, w: sw.w, h: sw.h })) hurtPlayer();
+    if (sw.life <= 0) shockwaves.splice(i, 1);
+  }
+
+  // Checkpoints, Act Exit, Final Tree
+  for (const pr of props) {
+    if (pr.isCheckpoint && !pr.reached && player.x > pr.x - 15) {
+      pr.reached = true;
+      checkpoint = { x: pr.x + 15, y: GROUND_Y - 82 };
+      player.hp = Math.min(player.maxHp, player.hp + 1);
+      SFX.check(); burst(pr.x + 45, GROUND_Y - 90, '#ffaa33', 24);
+      showZoneBanner('⛩️ Чекпоинт активирован! (+1 ❤️)');
+      updateHUD();
+    }
+    if (pr.isActExit && player.x + player.w > pr.x + 30) {
+      state = 'actClear';
+      SFX.win();
+      const nextIdx = actIdx + 1;
+      const ul = ABILITY_UNLOCKS[nextIdx];
+      document.getElementById('curtain-title').textContent = `${act.short.toUpperCase()} ПРОЙДЕН!`;
+      document.getElementById('curtain-unlock').innerHTML = ul
+        ? `✨ <b>ОТКРЫТА СПОСОБНОСТЬ: ${ul.icon} ${ul.name}</b><br>${ul.desc}`
+        : act.nextDesc;
+      document.getElementById('curtain-next').textContent = `Автопереход в локацию: ${ACTS[nextIdx].name}... (кликни, чтобы сразу)`;
+      const curtain = document.getElementById('act-curtain');
+      curtain.classList.add('show');
+      const finishTransition = () => {
+        if (state !== 'actClear') return;
+        clearTimeout(transitionTimer);
+        curtain.onclick = null;
+        loadAct(nextIdx, true);
+        state = 'play';
+        curtain.classList.remove('show');
+      };
+      curtain.onclick = finishTransition;
+      clearTimeout(transitionTimer);
+      transitionTimer = setTimeout(finishTransition, 3000);
+    }
+    if (pr.isGoal && (!boss || !boss.alive) && player.x + player.w > pr.x + 25) {
+      winGame();
+    }
+  }
+
+  // Particles & Afterimages
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const pt = particles[i];
+    pt.x += pt.vx; pt.y += pt.vy; pt.vy += 0.14; pt.life--;
+    if (pt.life <= 0) particles.splice(i, 1);
+  }
+  for (let i = afterimages.length - 1; i >= 0; i--) {
+    afterimages[i].life--;
+    if (afterimages[i].life <= 0) afterimages.splice(i, 1);
+  }
+  for (let i = rings.length - 1; i >= 0; i--) {
+    const rg = rings[i];
+    rg.life--;
+    rg.r = rg.maxR * (1 - rg.life / rg.maxLife);
+    if (rg.life <= 0) rings.splice(i, 1);
+  }
+  for (let i = floatTexts.length - 1; i >= 0; i--) {
+    const ft = floatTexts[i];
+    ft.y -= 0.85; ft.life--;
+    if (ft.life <= 0) floatTexts.splice(i, 1);
+  }
+  if (tick % 4 === 0) updatePCActionBar();
+
+  // Camera
+  let targetCam = Math.max(0, Math.min(act.width - W, player.x - W * 0.36));
+  if (boss && boss.active && boss.alive) {
+    targetCam = act.arenaMinX - 20;
+  }
+  camX += (targetCam - camX) * 0.12;
+  if (tick % 10 === 0) updateHUD();
+}
+
+function winGame() {
+  state = 'win';
+  SFX.win();
+  lastPred = PREDICTIONS[Math.floor(Math.random() * PREDICTIONS.length)];
+  const sec = Math.max(1, Math.floor((Date.now() - runStartTime) / 1000));
+  const mm = Math.floor(sec / 60), ss = String(sec % 60).padStart(2, '0');
+  document.getElementById('pred-cat').textContent = lastPred.cat;
+  document.getElementById('pred-text').textContent = lastPred.text;
+  document.getElementById('stat-orbs').textContent = totalOrbs;
+  document.getElementById('stat-kills').textContent = totalKills;
+  document.getElementById('stat-time').textContent = `${mm}:${ss}`;
+  document.getElementById('win-screen').classList.remove('hidden');
+}
+
+// ================== RENDER ==================
+function drawTiledBg() {
+  const bgImg = ready(IMG.bgs[actIdx]) ? IMG.bgs[actIdx] : IMG.bg;
+  if (!ready(bgImg)) { ctx.fillStyle = '#0d0718'; ctx.fillRect(0, 0, W, H); return; }
+  const bgW = W;
+  const scroll = (camX * 0.24) % (bgW * 2);
+  for (let k = -1; k <= 2; k++) {
+    const drawX = Math.floor(k * bgW - scroll);
+    if (drawX + bgW < -20 || drawX > W + 20) continue;
+    ctx.save();
+    if (Math.abs(k) % 2 === 1) {
+      ctx.translate(drawX + bgW, 0); ctx.scale(-1, 1);
+      ctx.drawImage(bgImg, 0, 0, bgW, H);
+    } else {
+      ctx.drawImage(bgImg, drawX, 0, bgW, H);
+    }
+    ctx.restore();
+  }
+  ctx.fillStyle = act.tint;
+  ctx.fillRect(0, 0, W, H);
+}
+
+function drawPlatform(p) {
+  if (p.crumbleState === 2) return;
+  const jitter = (p.crumbleState === 1) ? (Math.random() - 0.5) * 6 : 0;
+  const sx = Math.floor(p.x - camX + jitter), sy = Math.floor(p.y);
+  if (sx + p.w < -80 || sx > W + 80) return;
+
+  if (p.type === 'stone') {
+    if (ready(IMG.tile_stone_fill)) {
+      const fw = 180;
+      for (let mx = sx + 8; mx < sx + p.w - 8; mx += fw) {
+        const w = Math.min(fw, sx + p.w - 8 - mx);
+        ctx.drawImage(IMG.tile_stone_fill, 0, 0, IMG.tile_stone_fill.width * (w / fw), IMG.tile_stone_fill.height, mx, sy + 44, w, p.h - 24);
+      }
+    } else {
+      ctx.fillStyle = '#12131c';
+      ctx.fillRect(sx, sy + 42, p.w, p.h);
+    }
+    if (ready(IMG.tile_stone_l) && ready(IMG.tile_stone_m) && ready(IMG.tile_stone_r)) {
+      const capW = 68, capH = 82;
+      ctx.drawImage(IMG.tile_stone_l, sx, sy - 6, capW, capH);
+      ctx.drawImage(IMG.tile_stone_r, sx + p.w - capW, sy - 6, capW, capH);
+      const seg = 160;
+      for (let mx = sx + capW; mx < sx + p.w - capW; mx += seg) {
+        const w = Math.min(seg, sx + p.w - capW - mx);
+        ctx.drawImage(IMG.tile_stone_m, 0, 0, IMG.tile_stone_m.width * (w / seg), IMG.tile_stone_m.height, mx, sy - 6, w, 66);
+      }
+    }
+  } else if (p.type === 'bridge') {
+    if (ready(IMG.tile_bridge_m)) {
+      const seg = 140;
+      for (let mx = sx; mx < sx + p.w; mx += seg) {
+        const w = Math.min(seg, sx + p.w - mx);
+        ctx.drawImage(IMG.tile_bridge_m, 0, 0, IMG.tile_bridge_m.width * (w / seg), IMG.tile_bridge_m.height, mx, sy - 4, w, 40);
+      }
+    }
+  } else if (p.type === 'chains') {
+    if (ready(IMG.tile_plat_c)) ctx.drawImage(IMG.tile_plat_c, sx, sy - 76, p.w, 112);
+  } else {
+    if (p.crumble) ctx.globalAlpha = p.crumbleState === 1 ? 0.65 : 0.92;
+    if (ready(IMG.tile_plat_s)) ctx.drawImage(IMG.tile_plat_s, sx, sy - 4, p.w, 64);
+    if (p.crumble) {
+      // Icy cyan shimmer so player instantly recognizes crumbling ice platforms
+      ctx.fillStyle = 'rgba(130, 220, 255, 0.28)';
+      ctx.fillRect(sx + 6, sy, p.w - 12, 8);
+      ctx.globalAlpha = 1;
+    }
+  }
+}
+
+function render() {
+  ctx.save();
+  if (shake > 0.5) ctx.translate((Math.random()-0.5)*shake, (Math.random()-0.5)*shake);
+  drawTiledBg();
+
+  // Props
+  for (const pr of props) {
+    const sx = Math.floor(pr.x - camX);
+    if (sx < -320 || sx > W + 320) continue;
+    if (pr.type === 'torii' && ready(IMG.prop_torii)) {
+      if (pr.isActExit) {
+        const g = ctx.createRadialGradient(sx + 45, pr.y - 105, 10, sx + 45, pr.y - 105, 130);
+        g.addColorStop(0, 'rgba(255, 70, 100, 0.42)'); g.addColorStop(1, 'rgba(255, 70, 100, 0)');
+        ctx.fillStyle = g; ctx.fillRect(sx - 90, pr.y - 240, 270, 240);
+      }
+      ctx.drawImage(IMG.prop_torii, sx - 70, pr.y - 210, 230, 212);
+    } else if (pr.type === 'lantern' && ready(IMG.prop_lantern)) {
+      ctx.drawImage(IMG.prop_lantern, sx, pr.y - 102, 72, 104);
+    } else if (pr.type === 'tree' && ready(IMG.prop_tree)) {
+      const g = ctx.createRadialGradient(sx + 115, pr.y - 180, 20, sx + 115, pr.y - 180, 195);
+      g.addColorStop(0, 'rgba(255, 80, 100, 0.4)'); g.addColorStop(1, 'rgba(255, 80, 100, 0)');
+      ctx.fillStyle = g; ctx.fillRect(sx - 90, pr.y - 380, 410, 380);
+      ctx.drawImage(IMG.prop_tree, sx, pr.y - 350, 230, 355);
+    }
+  }
+
+  // Platforms
+  for (const p of platforms) drawPlatform(p);
+
+  // Spikes
+  for (const s of spikes) {
+    const sx = Math.floor(s.x - camX);
+    const im = s.big ? IMG.tile_spikes_l : IMG.tile_spikes_m;
+    if (ready(im)) ctx.drawImage(im, sx - 6, s.y - 12, s.w + 12, s.h + 14);
+  }
+
+  // Orbs
+  for (const o of orbs) {
+    if (o.taken) continue;
+    const sx = Math.floor(o.x - camX);
+    if (sx < -40 || sx > W + 40) continue;
+    const bob = Math.sin(tick * 0.08 + o.phase) * 5;
+    const im = IMG.orb_frames[Math.floor(tick / 10 + o.phase) % IMG.orb_frames.length];
+    if (ready(im)) ctx.drawImage(im, sx - 20, o.y - 22 + bob, 40, 44);
+  }
+
+  // Healing Hearts
+  for (const h of hearts) {
+    if (h.taken) continue;
+    const sx = Math.floor(h.x - camX), bob = Math.sin(tick * 0.1 + h.phase) * 5;
+    ctx.font = '26px serif'; ctx.textAlign = 'center';
+    ctx.fillText('❤️', sx, h.y + bob);
+  }
+
+  // Enemies (4-frame animated!)
+  for (const e of enemies) {
+    if (!e.alive) continue;
+    const sx = Math.floor(e.x - camX);
+    if (sx < -140 || sx > W + 140) continue;
+    const frames = IMG.enemies[e.type];
+    const fIdx = e.fly
+      ? Math.floor(e.animTimer) % 4
+      : Math.floor(e.strideDist / e.stridePx) % 4;
+    const im = frames[fIdx];
+    if (ready(im)) {
+      const drawH = e.drawH;
+      const drawW = drawH * (im.naturalWidth / im.naturalHeight);
+      ctx.save();
+      ctx.translate(sx + e.w / 2, e.y + e.h);
+      if (e.dir === 1) ctx.scale(-1, 1);
+      if (e.hurtFlash > 0) ctx.filter = 'brightness(2.5)';
+      ctx.drawImage(im, -drawW / 2, -drawH + 6, drawW, drawH);
+      ctx.restore();
+
+      // Mini HP bar if damaged multi-HP enemy
+      if (e.maxHp > 1 && e.hp < e.maxHp) {
+        const bw = 44, bx = sx + e.w/2 - bw/2, by = e.y - 12;
+        ctx.fillStyle = 'rgba(0,0,0,0.7)'; ctx.fillRect(bx, by, bw, 5);
+        ctx.fillStyle = '#ff2a48'; ctx.fillRect(bx, by, bw * (e.hp / e.maxHp), 5);
+      }
+    }
+  }
+
+  // Boss (Krampus Overlord, scaled up + crimson aura!)
+  if (boss && boss.alive) {
+    const sx = Math.floor(boss.x - camX);
+    const fIdx = Math.floor(boss.strideDist / 34) % 4;
+    const im = IMG.enemies.krampus[fIdx];
+    if (ready(im)) {
+      const g = ctx.createRadialGradient(sx + boss.w/2, boss.y + boss.h/2, 15, sx + boss.w/2, boss.y + boss.h/2, 110);
+      g.addColorStop(0, 'rgba(255, 25, 60, 0.35)'); g.addColorStop(1, 'rgba(255, 25, 60, 0)');
+      ctx.fillStyle = g; ctx.fillRect(sx - 70, boss.y - 50, 240, 220);
+
+      const drawH = boss.drawH, drawW = drawH * (im.naturalWidth / im.naturalHeight);
+      ctx.save();
+      ctx.translate(sx + boss.w / 2, boss.y + boss.h);
+      if (boss.dir === 1) ctx.scale(-1, 1);
+      if (boss.hurtFlash > 0) ctx.filter = 'brightness(2.5)';
+      ctx.drawImage(im, -drawW / 2, -drawH + 8, drawW, drawH);
+      ctx.restore();
+    }
+  }
+
+  // Boss Shockwaves
+  for (const sw of shockwaves) {
+    const sx = Math.floor(sw.x - camX);
+    ctx.fillStyle = '#ff2a48';
+    ctx.beginPath();
+    ctx.moveTo(sx - sw.w/2, sw.y + sw.h);
+    ctx.lineTo(sx, sw.y - 8);
+    ctx.lineTo(sx + sw.w/2, sw.y + sw.h);
+    ctx.fill();
+    ctx.fillStyle = '#ffd6e0';
+    ctx.fillRect(sx - 6, sw.y + 4, 12, sw.h - 4);
+  }
+
+  // Dash Afterimages
+  for (const a of afterimages) {
+    const sx = Math.floor(a.x - camX);
+    const im = IMG.cat_run[1];
+    if (ready(im)) {
+      const drawH = 92, drawW = drawH * (im.naturalWidth / im.naturalHeight);
+      ctx.save();
+      ctx.globalAlpha = (a.life / 10) * 0.45;
+      ctx.translate(sx + player.w / 2, a.y + player.h);
+      if (a.dir === -1) ctx.scale(-1, 1);
+      ctx.drawImage(im, -drawW / 2, -drawH + 4, drawW, drawH);
+      ctx.restore();
+    }
+  }
+
+  // Player (Black Samurai Cat — 4-frame distance-driven run!)
+  if (!(player.invuln > 0 && player.dashTimer <= 0 && Math.floor(tick / 4) % 2 === 0)) {
+    let im = IMG.cat_idle;
+    if (player.atkTimer > 0) im = IMG.cat_attack;
+    else if (!player.onGround) im = IMG.cat_jump;
+    else if (Math.abs(player.vx) > 0.35 || player.dashTimer > 0) {
+      const fIdx = Math.floor(player.strideDist / 28) % 4;
+      im = IMG.cat_run[fIdx];
+    }
+
+    const sx = Math.floor(player.x - camX);
+    if (ready(im)) {
+      const drawH = 92;
+      const drawW = drawH * (im.naturalWidth / im.naturalHeight);
+      ctx.save();
+      ctx.translate(sx + player.w / 2, player.y + player.h);
+      if (player.dir === -1) ctx.scale(-1, 1);
+      const offsetX = (im === IMG.cat_attack) ? 14 : 0;
+      ctx.drawImage(im, -drawW / 2 + offsetX, -drawH + 4, drawW, drawH);
+      ctx.restore();
+    }
+  }
+
+  // ===== PLAYER ABILITIES VISUALS (PROPERLY INSIDE render()!) =====
+  // 1. Player Projectiles: Kunai (with ribbon trail) & Blood Wave (crimson crescent)
+  for (const prj of projectiles) {
+    const sx = Math.floor(prj.x - camX);
+    ctx.save();
+    if (prj.kind === 'kunai') {
+      // Glowing motion trail
+      for (let t = 0; t < prj.trail.length; t++) {
+        const pt = prj.trail[t];
+        const frac = (t + 1) / prj.trail.length;
+        ctx.fillStyle = `rgba(255, 55, 90, ${(frac * 0.55).toFixed(2)})`;
+        ctx.fillRect(Math.floor(pt.x - camX) - 6, Math.floor(pt.y) - 3, 12, 6);
+      }
+      ctx.translate(sx + prj.w/2, prj.y + prj.h/2);
+      if (prj.dir === -1) ctx.scale(-1, 1);
+      // Outer crimson aura
+      ctx.fillStyle = 'rgba(255, 45, 85, 0.45)';
+      ctx.beginPath(); ctx.ellipse(0, 0, 22, 8, 0, 0, Math.PI * 2); ctx.fill();
+      // Razor silver kunai blade
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.moveTo(19, 0); ctx.lineTo(1, -6); ctx.lineTo(-4, 0); ctx.lineTo(1, 6);
+      ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#b8d8ff';
+      ctx.beginPath();
+      ctx.moveTo(19, 0); ctx.lineTo(1, 0); ctx.lineTo(1, 6);
+      ctx.closePath(); ctx.fill();
+      // Crimson wrapped handle & gold ring
+      ctx.fillStyle = '#ff1e42';
+      ctx.fillRect(-13, -2.5, 10, 5);
+      ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.arc(-16, 0, 4, 0, Math.PI * 2); ctx.stroke();
+    } else if (prj.kind === 'wave') {
+      const alpha = Math.max(0.15, prj.life / prj.maxLife);
+      ctx.globalAlpha = alpha;
+      ctx.translate(sx + prj.w/2, prj.y + prj.h/2);
+      if (prj.dir === -1) ctx.scale(-1, 1);
+      // Outer crimson glow arc
+      ctx.strokeStyle = 'rgba(255, 25, 65, 0.5)'; ctx.lineWidth = 16;
+      ctx.beginPath(); ctx.arc(-18, 0, 40, -Math.PI * 0.44, Math.PI * 0.44); ctx.stroke();
+      // Sharp crimson crescent
+      ctx.strokeStyle = '#ff1f44'; ctx.lineWidth = 8;
+      ctx.beginPath(); ctx.arc(-16, 0, 40, -Math.PI * 0.42, Math.PI * 0.42); ctx.stroke();
+      // White-hot cutting edge
+      ctx.strokeStyle = '#fff0f4'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(-13, 0, 40, -Math.PI * 0.36, Math.PI * 0.36); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // 2. Blood Moon Shield rotating runic circle + orbiting rune sparks
+  if (player.shieldTimer > 0) {
+    const cx = Math.floor(player.x - camX + player.w/2);
+    const cy = Math.floor(player.y + player.h/2);
+    ctx.save();
+    ctx.translate(cx, cy);
+    const pulse = 54 + Math.sin(tick * 0.25) * 4;
+    const g = ctx.createRadialGradient(0, 0, 12, 0, 0, pulse);
+    g.addColorStop(0, 'rgba(255, 210, 100, 0.1)');
+    g.addColorStop(0.7, 'rgba(255, 45, 80, 0.34)');
+    g.addColorStop(1, 'rgba(255, 45, 80, 0)');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(0, 0, pulse, 0, Math.PI * 2); ctx.fill();
+
+    ctx.rotate(tick * 0.06);
+    ctx.strokeStyle = 'rgba(255, 215, 110, 0.92)';
+    ctx.lineWidth = 2.5;
+    ctx.setLineDash([12, 7]);
+    ctx.beginPath(); ctx.arc(0, 0, 46, 0, Math.PI * 2); ctx.stroke();
+    ctx.setLineDash([]);
+    // 4 orbiting golden rune orbs
+    for (let k = 0; k < 4; k++) {
+      const a = k * (Math.PI / 2);
+      ctx.fillStyle = '#ffd166';
+      ctx.beginPath(); ctx.arc(Math.cos(a) * 46, Math.sin(a) * 46, 4.5, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // 3. Expanding Shockwave Rings (Jump ×2/×3, Kunai/Wave hits, Shield block)
+  for (const rg of rings) {
+    const a = Math.max(0, rg.life / rg.maxLife);
+    ctx.save();
+    ctx.globalAlpha = a;
+    ctx.strokeStyle = rg.color;
+    ctx.lineWidth = 3 * a + 1;
+    ctx.beginPath();
+    ctx.arc(Math.floor(rg.x - camX), Math.floor(rg.y), rg.r, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Particles
+  for (const pt of particles) {
+    ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+    ctx.fillStyle = pt.color;
+    ctx.fillRect(Math.floor(pt.x - camX), Math.floor(pt.y), pt.size, pt.size);
+  }
+  ctx.globalAlpha = 1;
+
+  // Animated falling snow + tumbling crimson sakura petals
+  for (const s of snow) {
+    const sx = Math.floor(s.x), sy = Math.floor(s.y);
+    if (s.petal) {
+      ctx.save();
+      ctx.translate(sx, sy);
+      ctx.rotate(tick * 0.06 + s.phase);
+      ctx.fillStyle = 'rgba(255, 65, 100, 0.88)';
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 3.8, 1.8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    } else if (s.depth === 2) {
+      ctx.fillStyle = 'rgba(245, 252, 255, 0.85)';
+      ctx.fillRect(sx - 1, sy, 3, 1);
+      ctx.fillRect(sx, sy - 1, 1, 3);
+    } else if (s.depth === 1) {
+      ctx.fillStyle = 'rgba(225, 240, 255, 0.68)';
+      ctx.fillRect(sx, sy, 2, 2);
+    } else {
+      ctx.fillStyle = 'rgba(210, 228, 250, 0.45)';
+      ctx.fillRect(sx, sy, 1.5, 1.5);
+    }
+  }
+
+  // Floating combat / ability texts
+  ctx.font = 'bold 14px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  for (const ft of floatTexts) {
+    ctx.globalAlpha = Math.max(0, ft.life / ft.maxLife);
+    ctx.fillStyle = '#000';
+    ctx.fillText(ft.text, Math.floor(ft.x - camX) + 1, Math.floor(ft.y) + 1);
+    ctx.fillStyle = ft.color;
+    ctx.fillText(ft.text, Math.floor(ft.x - camX), Math.floor(ft.y));
+  }
+  ctx.globalAlpha = 1;
+
+  ctx.restore();
+}
+
+// ================== FIXED 60Hz LOOP ==================
+let lastTime = performance.now(), acc = 0;
+const STEP = 1000 / 60;
+function loop(now) {
+  acc += Math.min(50, now - lastTime);
+  lastTime = now;
+  while (acc >= STEP) { update(); acc -= STEP; }
+  render();
+  requestAnimationFrame(loop);
+}
+
+// Buttons
+document.getElementById('start-btn').onclick = () => {
+  initAudio(); startBGM();
+  loadAct(selectedActIdx, false);
+  state = 'play';
+  document.getElementById('start-screen').classList.add('hidden');
+};
+document.getElementById('next-act-btn').onclick = () => {
+  document.getElementById('act-clear-screen').classList.add('hidden');
+  loadAct(actIdx + 1, true);
+  state = 'play';
+};
+document.getElementById('respawn-btn').onclick = () => {
+  respawnAtCheckpoint();
+};
+document.getElementById('restart-act-btn').onclick = () => {
+  document.getElementById('death-screen').classList.add('hidden');
+  loadAct(actIdx, true);
+  state = 'play';
+};
+window.addEventListener('keydown', e => {
+  if (state === 'dead' && (e.code === 'Space' || e.code === 'Enter')) {
+    e.preventDefault();
+    respawnAtCheckpoint();
+  }
+});
+document.getElementById('again-btn').onclick = () => {
+  document.getElementById('win-screen').classList.add('hidden');
+  loadAct(0, false);
+  state = 'play';
+};
+document.getElementById('share-btn').onclick = () => {
+  if (!lastPred) return;
+  const txt = `⚔️ Я прошёл все 5 актов «Ночь Йоля 2027» и победил Владыку Крампуса!\n\n${lastPred.cat}:\n«${lastPred.text}»\n\n🔮 Огоньков: ${totalOrbs} • ⚔️ Повержено: ${totalKills}`;
+  if (navigator.clipboard) {
+    navigator.clipboard.writeText(txt).then(() => {
+      document.getElementById('share-btn').textContent = '✅ СКОПИРОВАНО! ВСТАВЬ В TELEGRAM';
+      setTimeout(() => { document.getElementById('share-btn').textContent = '📤 СКОПИРОВАТЬ ДЛЯ TELEGRAM'; }, 2200);
+    });
+  }
+};
+
+loadAct(0, false);
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
